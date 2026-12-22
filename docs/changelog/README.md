@@ -18,6 +18,7 @@ All notable changes to the code will be documented in this file.
 - Bumped `cross-spawn` from 7.0.6 to 7.1.2 ([#794](https://github.com/johnpapa/vscode-peacock/pull/794))
 - Bumped `terser` from 5.51.2 to 5.51.4 ([#795](https://github.com/johnpapa/vscode-peacock/pull/795))
 - Bumped `vite` from 8.2.2 to 8.4.5 ([#797](https://github.com/johnpapa/vscode-peacock/pull/797))
+- Bumped `dorny/paths-filter`, the CI step that detects docs-only changes, from v3 to v4 ([#772](https://github.com/johnpapa/vscode-peacock/pull/772))
 
 ## 4.5.1 (2026-09-29)
 
