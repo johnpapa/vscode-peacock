@@ -459,7 +459,7 @@
     "@vscode/test-web": "^0.0.81",
     "eslint": "^10.10.0",
     "eslint-config-prettier": "^10.1.8",
-    "glob": "^7.1.6",
+    "glob": "^14.0.6",
     "husky": "^9.1.7",
     "istanbul-lib-coverage": "^3.2.2",
     "istanbul-lib-instrument": "^3.3.0",
