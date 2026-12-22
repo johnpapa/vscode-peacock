@@ -19,6 +19,8 @@ All notable changes to the code will be documented in this file.
 - Bumped `terser` from 5.51.2 to 5.51.4 ([#795](https://github.com/johnpapa/vscode-peacock/pull/795))
 - Bumped `vite` from 8.2.2 to 8.4.5 ([#797](https://github.com/johnpapa/vscode-peacock/pull/797))
 - Bumped `dorny/paths-filter`, the CI step that detects docs-only changes, from v3 to v4 ([#772](https://github.com/johnpapa/vscode-peacock/pull/772))
+- Bumped `serve` from 14.2.6 to 14.2.8 and `compression` from 1.8.1 to 1.8.2 ([#798](https://github.com/johnpapa/vscode-peacock/pull/798))
+- Bumped `serialize-javascript` from 7.1.2 to 7.1.6 ([#800](https://github.com/johnpapa/vscode-peacock/pull/800))
 
 ## 4.5.1 (2026-09-29)
 
