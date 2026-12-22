@@ -8,6 +8,14 @@
 
 - ...
 
+## Before and after pictures
+
+<!-- If this PR changes how something looks, add real screenshots of the same window and settings, before and after. If not, write "Not visual". -->
+
+| Before | After |
+| ------ | ----- |
+|        |       |
+
 ## How to Test
 
 - `npm test`

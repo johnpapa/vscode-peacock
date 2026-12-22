@@ -7,6 +7,7 @@ body:
     attributes:
       value: |
         Thanks for taking the time to report a bug! Please fill out the form below.
+        **If you can see the bug, please add before and after pictures.** They are one of the quickest ways for us to understand it.
         If this report is related to modern UI compatibility, please also see the tracking issue:
         https://github.com/johnpapa/vscode-peacock/issues/652
 
@@ -81,8 +82,14 @@ body:
   - type: textarea
     id: screenshots
     attributes:
-      label: Screenshots
-      description: If applicable, add screenshots to help explain the problem.
+      label: Before and after pictures
+      description: >-
+        For anything you can see, show what it looks like now and what you expected
+        (an earlier version, another theme, or a rough sketch all work). Paste or drag
+        images into this box. If there is nothing visual to show, write "Not visual" or leave it blank.
+      placeholder: |
+        Now: (paste a screenshot)
+        Expected: (paste a screenshot or sketch)
 
   - type: textarea
     id: additional

@@ -40,7 +40,7 @@ vscode-peacock/
 ├── .github/
 │   ├── workflows/docs.yml      — Docs deploy + Playwright e2e tests
 │   ├── ISSUE_TEMPLATE/         — Bug report and feature request templates
-│   └── PULL_REQUEST_TEMPLATE/  — PR template
+│   └── pull_request_template.md — PR template (GitHub fills it into every new PR)
 ├── webpack.config.js           — Webpack bundler config (Node + Web targets)
 ├── tsconfig.json               — TypeScript configuration
 ├── playwright.config.ts        — Playwright e2e test config
