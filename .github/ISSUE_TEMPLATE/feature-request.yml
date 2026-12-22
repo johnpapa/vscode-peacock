@@ -7,6 +7,7 @@ body:
     attributes:
       value: |
         Thanks for suggesting a feature! Please fill out the form below.
+        **If your idea changes how something looks, please add before and after pictures.** A rough sketch is fine.
 
   - type: textarea
     id: problem
@@ -24,6 +25,18 @@ body:
       required: true
 
   - type: textarea
+    id: pictures
+    attributes:
+      label: Before and after pictures
+      description: >-
+        If your idea changes how something looks, show how it looks today and, if you have one,
+        a sketch or mockup of what you want. Paste or drag images into this box.
+        If there is nothing visual to show, write "Not visual" or leave it blank.
+      placeholder: |
+        Today: (paste a screenshot)
+        Proposed: (paste a sketch or mockup, if you have one)
+
+  - type: textarea
     id: alternatives
     attributes:
       label: Describe alternatives you've considered
@@ -33,4 +46,4 @@ body:
     id: additional
     attributes:
       label: Additional Context
-      description: Any other context or screenshots about the feature request.
+      description: Any other context about the feature request.
