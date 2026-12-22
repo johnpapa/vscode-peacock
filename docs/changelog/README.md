@@ -12,6 +12,20 @@ All notable changes to the code will be documented in this file.
 
 - Fixed the active activity bar icon being unreadable on some Peacock colors under VS Code's Modern UI ([#785](https://github.com/johnpapa/vscode-peacock/issues/785), related to [#652](https://github.com/johnpapa/vscode-peacock/issues/652)). Modern UI draws the active icon with its own `modernActivityBarItem.activeForeground` token, which Peacock never set, so the theme's fixed color (for example a near-white icon on a light Peacock bar) could apply. Peacock now writes it, respecting `keepForegroundColor`
 
+### Infrastructure
+
+- Bumped `morgan` from 1.12.0 to 1.12.1 ([#779](https://github.com/johnpapa/vscode-peacock/pull/779))
+- Bumped `serialize-javascript` from 7.1.1 to 7.1.2 ([#781](https://github.com/johnpapa/vscode-peacock/pull/781))
+- Bumped `source-map-js` from 1.2.1 to 1.2.2 ([#782](https://github.com/johnpapa/vscode-peacock/pull/782))
+- Bumped `brace-expansion` from 5.0.9 to 5.0.12 and from 1.1.18 to 1.1.21 ([#783](https://github.com/johnpapa/vscode-peacock/pull/783))
+- Bumped `fast-uri` from 3.1.7 to 3.1.9 ([#790](https://github.com/johnpapa/vscode-peacock/pull/790))
+- Bumped `cross-spawn` from 7.0.6 to 7.1.2 ([#794](https://github.com/johnpapa/vscode-peacock/pull/794))
+- Bumped `terser` from 5.51.2 to 5.51.4 ([#795](https://github.com/johnpapa/vscode-peacock/pull/795))
+- Bumped `vite` from 8.2.2 to 8.4.5 ([#797](https://github.com/johnpapa/vscode-peacock/pull/797))
+- Bumped `dorny/paths-filter`, the CI step that detects docs-only changes, from v3 to v4 ([#772](https://github.com/johnpapa/vscode-peacock/pull/772))
+- Bumped `serve` from 14.2.6 to 14.2.8 and `compression` from 1.8.1 to 1.8.2 ([#798](https://github.com/johnpapa/vscode-peacock/pull/798))
+- Bumped `serialize-javascript` from 7.1.2 to 7.1.6 ([#800](https://github.com/johnpapa/vscode-peacock/pull/800))
+
 ## 4.5.1 (2026-09-29)
 
 ### Fixes
