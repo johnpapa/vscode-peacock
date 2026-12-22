@@ -11,6 +11,7 @@ import {
 import { setupTestSuite, teardownTestSuite, setupTest } from './lib/setup-teardown-test-suite';
 import { executeCommand, allAffectedElements } from './lib/constants';
 import { createFakeWebviewPanel } from './lib/fake-webview-panel';
+import { waitUntil } from './lib/wait-until';
 import {
   getFavoriteColors,
   updateFavoriteColors,
@@ -25,8 +26,10 @@ import {
 } from '../../color-picker-webview';
 import * as applyColorModule from '../../apply-color';
 
-// A little longer than the debounce delay so real-time waits in tests are
-// never flaky against the timer actually firing.
+// Only for asserting that nothing was applied: long enough for a debounce that
+// should have been canceled to have fired. To wait for a color that *should* be
+// applied, use waitUntil() -- the settings write can take longer than any fixed
+// wait on a slow machine.
 const DEBOUNCE_SETTLE_WAIT_MS = PREVIEW_APPLY_DEBOUNCE_MS + 150;
 
 suite('Custom color picker (#708)', () => {
@@ -35,6 +38,9 @@ suite('Custom color picker (#708)', () => {
   suiteSetup(async () => await setupTestSuite(originalValues));
   suiteTeardown(async () => await teardownTestSuite(originalValues));
   setup(async () => await setupTest());
+  // Restore stubs even when a test fails partway through, so that one failure
+  // doesn't make every later test fail with "already wrapped".
+  teardown(() => sinon.restore());
 
   suite('promptForCustomColorViaColorPicker', () => {
     test('a single preview does not apply the color immediately, but does apply it once the debounce delay settles (#776 follow-up: live preview without the drag performance hit)', async () => {
@@ -55,7 +61,7 @@ suite('Custom color picker (#708)', () => {
       // previewed color IS applied to the real workbench -- this is what
       // lets the user see their actual title bar/status bar update while
       // picking, not just the panel's own preview swatch.
-      await new Promise(resolve => setTimeout(resolve, DEBOUNCE_SETTLE_WAIT_MS));
+      await waitUntil(() => getCurrentColorBeforeAdjustments() === azureBlue);
       assert.strictEqual(getCurrentColorBeforeAdjustments(), azureBlue);
 
       await postToExtension({ type: 'apply', color: azureBlue });
@@ -113,8 +119,9 @@ suite('Custom color picker (#708)', () => {
         'no write should happen while the burst is still in progress',
       );
 
-      // Let the debounce settle.
-      await new Promise(resolve => setTimeout(resolve, DEBOUNCE_SETTLE_WAIT_MS));
+      // Let the debounce settle and its write land.
+      const lastColor = dragColors[dragColors.length - 1];
+      await waitUntil(() => getCurrentColorBeforeAdjustments() === lastColor);
 
       // The whole 40-event burst must collapse into exactly one write, with
       // the *last* previewed color -- not 40 writes, and not an
@@ -124,8 +131,8 @@ suite('Custom color picker (#708)', () => {
         1,
         'a burst of preview events must collapse into a single debounced write',
       );
-      assert.strictEqual(applyColorSpy.firstCall.args[0], dragColors[dragColors.length - 1]);
-      assert.strictEqual(getCurrentColorBeforeAdjustments(), dragColors[dragColors.length - 1]);
+      assert.strictEqual(applyColorSpy.firstCall.args[0], lastColor);
+      assert.strictEqual(getCurrentColorBeforeAdjustments(), lastColor);
 
       await postToExtension({ type: 'cancel' });
       await resultPromise;
@@ -171,7 +178,7 @@ suite('Custom color picker (#708)', () => {
       const resultPromise = promptForCustomColorViaColorPicker(startingColor);
       await postToExtension({ type: 'preview', color: azureBlue });
 
-      await new Promise(resolve => setTimeout(resolve, DEBOUNCE_SETTLE_WAIT_MS));
+      await waitUntil(() => getCurrentColorBeforeAdjustments() === azureBlue);
       assert.strictEqual(getCurrentColorBeforeAdjustments(), azureBlue);
 
       await postToExtension({ type: 'cancel' });
@@ -213,9 +220,9 @@ suite('Custom color picker (#708)', () => {
       const resultPromise = promptForCustomColorViaColorPicker(peacockGreen);
       await postToExtension({ type: 'preview', color: azureBlue });
 
-      // Wait just past the debounce so the preview's write has *started* but
-      // is still in flight (it takes 60ms), then commit a different color.
-      await new Promise(resolve => setTimeout(resolve, PREVIEW_APPLY_DEBOUNCE_MS + 10));
+      // Wait until the preview's write has *started* but is still in flight
+      // (it takes 60ms), then commit a different color.
+      await waitUntil(() => order.length > 0);
       await postToExtension({ type: 'apply', color: peacockGreen });
       await resultPromise;
 
@@ -252,7 +259,7 @@ suite('Custom color picker (#708)', () => {
       const resultPromise = promptForCustomColorViaColorPicker(startingColor);
       await postToExtension({ type: 'preview', color: azureBlue });
 
-      await new Promise(resolve => setTimeout(resolve, DEBOUNCE_SETTLE_WAIT_MS));
+      await waitUntil(() => getCurrentColorBeforeAdjustments() === azureBlue);
       assert.strictEqual(getCurrentColorBeforeAdjustments(), azureBlue);
 
       await postToExtension({ type: 'cancel' });

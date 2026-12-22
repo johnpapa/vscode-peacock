@@ -26,6 +26,10 @@ All notable changes to the code will be documented in this file.
 - Bumped `serve` from 14.2.6 to 14.2.8 and `compression` from 1.8.1 to 1.8.2 ([#798](https://github.com/johnpapa/vscode-peacock/pull/798))
 - Bumped `serialize-javascript` from 7.1.2 to 7.1.6 ([#800](https://github.com/johnpapa/vscode-peacock/pull/800))
 
+### Tests
+
+- Fixed a timing-sensitive Custom Color Picker test that could fail on a slow CI machine. The tests now wait for the previewed color to be applied instead of waiting a fixed time, and restore their stubs after every test, so one failure no longer makes later tests fail too ([#802](https://github.com/johnpapa/vscode-peacock/pull/802))
+
 ## 4.5.1 (2026-09-29)
 
 ### Fixes
