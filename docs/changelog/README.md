@@ -4,6 +4,16 @@ All notable changes to the code will be documented in this file.
 
 ## Unreleased
 
+### Infrastructure
+
+- Bumped `morgan` from 1.12.0 to 1.12.1 ([#779](https://github.com/johnpapa/vscode-peacock/pull/779))
+- Bumped `serialize-javascript` from 7.1.1 to 7.1.2 ([#781](https://github.com/johnpapa/vscode-peacock/pull/781))
+- Bumped `source-map-js` from 1.2.1 to 1.2.2 ([#782](https://github.com/johnpapa/vscode-peacock/pull/782))
+- Bumped `brace-expansion` from 5.0.9 to 5.0.12 and from 1.1.18 to 1.1.21 ([#783](https://github.com/johnpapa/vscode-peacock/pull/783))
+- Bumped `fast-uri` from 3.1.7 to 3.1.9 ([#790](https://github.com/johnpapa/vscode-peacock/pull/790))
+- Bumped `cross-spawn` from 7.0.6 to 7.1.2 ([#794](https://github.com/johnpapa/vscode-peacock/pull/794))
+- Bumped `terser` from 5.51.2 to 5.51.4 ([#795](https://github.com/johnpapa/vscode-peacock/pull/795))
+
 ## 4.5.1 (2026-09-29)
 
 ### Fixes
