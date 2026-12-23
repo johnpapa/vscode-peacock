@@ -14,6 +14,7 @@ All notable changes to the code will be documented in this file.
 
 ### Infrastructure
 
+- Added a Publish workflow that packages the extension and, once the maintainer starts and approves it, publishes it to the Marketplace without a token ([#804](https://github.com/johnpapa/vscode-peacock/pull/804))
 - Bumped `morgan` from 1.12.0 to 1.12.1 ([#779](https://github.com/johnpapa/vscode-peacock/pull/779))
 - Bumped `serialize-javascript` from 7.1.1 to 7.1.2 ([#781](https://github.com/johnpapa/vscode-peacock/pull/781))
 - Bumped `source-map-js` from 1.2.1 to 1.2.2 ([#782](https://github.com/johnpapa/vscode-peacock/pull/782))
