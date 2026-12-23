@@ -40,9 +40,10 @@ jobs:
         run: |
           id=$(jq -r '"\(.publisher).\(.name)"' package.json)
           version=$(jq -r .version package.json)
-          live=$(npx --yes "$VSCE" show "$id" --json | jq -r '.versions[0].version') || true
-          echo "**$id**: this run packaged **$version**. The Marketplace has **${live:-unknown}**." >> "$GITHUB_STEP_SUMMARY"
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$version" = "$live" ]; then
+          published=$(npx --yes "$VSCE" show "$id" --json | jq -r '.versions[].version') || true
+          latest=$(head -n 1 <<< "$published")
+          echo "**$id**: this run packaged **$version**. The Marketplace has **${latest:-unknown}**." >> "$GITHUB_STEP_SUMMARY"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && grep -qxF "$version" <<< "$published"; then
             echo "::error::$version is already published. Raise the version in package.json first."
             exit 1
           fi
