@@ -94,4 +94,25 @@ suite('Save favorite color', () => {
       await updateFavoriteColors(favoriteColorsBefore);
     }
   });
+
+  test('does not overwrite a favorites setting that breaks while naming the color (#808)', async () => {
+    const { values: favoriteColorsBefore } = getFavoriteColors();
+    const inputStub = sinon.stub(vscode.window, 'showInputBox').callsFake(async () => {
+      await updateGlobalConfiguration(StandardSettings.FavoriteColors, 'invalid');
+      return faveName;
+    });
+    const messageStub = sinon.stub(vscode.window, 'showInformationMessage');
+
+    try {
+      await executeCommand(Commands.saveColorToFavorites);
+
+      const setting = vscode.workspace.getConfiguration('peacock').get('favoriteColors');
+      assert.equal(setting, 'invalid');
+      assert.equal(messageStub.callCount, 1);
+    } finally {
+      inputStub.restore();
+      messageStub.restore();
+      await updateFavoriteColors(favoriteColorsBefore);
+    }
+  });
 });

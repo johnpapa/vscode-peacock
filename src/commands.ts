@@ -57,9 +57,16 @@ export async function resetWorkspaceColorsHandler() {
 const unreadableFavoritesMessage =
   'Peacock did not change your favorites because the peacock.favoriteColors setting is not a list. Fix or remove it in your settings, then try again.';
 
+function canChangeFavorites() {
+  if (areFavoriteColorsReadable()) {
+    return true;
+  }
+  notify(unreadableFavoritesMessage, true);
+  return false;
+}
+
 export async function saveColorToFavoritesHandler() {
-  if (!areFavoriteColorsReadable()) {
-    notify(unreadableFavoritesMessage, true);
+  if (!canChangeFavorites()) {
     return State.extensionContext;
   }
   const color = getEnvironmentAwareColor();
@@ -70,6 +77,10 @@ export async function saveColorToFavoritesHandler() {
     }
     if (!name) {
       return;
+    }
+    // The prompt stays open while settings.json is edited, so check again before writing.
+    if (!canChangeFavorites()) {
+      return State.extensionContext;
     }
     await addNewFavoriteColor(name, color);
   }
@@ -129,8 +140,7 @@ export async function changeColorToRandomHandler() {
 }
 
 export async function addRecommendedFavoritesHandler() {
-  if (!areFavoriteColorsReadable()) {
-    notify(unreadableFavoritesMessage, true);
+  if (!canChangeFavorites()) {
     return State.extensionContext;
   }
   await writeRecommendedFavoriteColors();

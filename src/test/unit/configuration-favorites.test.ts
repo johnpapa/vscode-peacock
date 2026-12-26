@@ -43,14 +43,19 @@ describe('Favorites setting that is not a list (#808)', () => {
     vi.restoreAllMocks();
   });
 
-  it.each([['invalid'], [{ name: 'Azure Blue', value: '#007fff' }], [42], [true]])(
-    'reads %j as no favorites and reports it as unreadable',
-    value => {
-      stubFavorites(value);
-      expect(getFavoriteColors()).toEqual({ menu: [], values: [] });
-      expect(areFavoriteColorsReadable()).toBe(false);
-    },
-  );
+  it.each([
+    ['invalid'],
+    [{ name: 'Azure Blue', value: '#007fff' }],
+    [42],
+    [true],
+    [false],
+    [0],
+    [''],
+  ])('reads %j as no favorites and reports it as unreadable', value => {
+    stubFavorites(value);
+    expect(getFavoriteColors()).toEqual({ menu: [], values: [] });
+    expect(areFavoriteColorsReadable()).toBe(false);
+  });
 
   it.each([[null], [undefined], [[]]])('reads %j as an empty list', value => {
     stubFavorites(value);

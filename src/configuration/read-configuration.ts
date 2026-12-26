@@ -215,7 +215,7 @@ export function getSquigglyBeGone() {
 export function areFavoriteColorsReadable() {
   // VS Code hands back whatever is in settings.json, even when it isn't the array we declare.
   const favoriteColors = readConfiguration<unknown>(StandardSettings.FavoriteColors);
-  return !favoriteColors || Array.isArray(favoriteColors);
+  return favoriteColors === null || favoriteColors === undefined || Array.isArray(favoriteColors);
 }
 
 export function getFavoriteColors() {
