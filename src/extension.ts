@@ -34,6 +34,7 @@ import {
   inspectColor,
   getCurrentColorBeforeAdjustments,
   getFavoriteColors,
+  areFavoriteColorsReadable,
   backupExistingColorCustomizationsIfNeeded,
 } from './configuration';
 import { applyColor, updateColorSetting } from './apply-color';
@@ -140,6 +141,11 @@ async function initializeTheStarterSetOfFavorites() {
   // For now we'll just add the starter set of favorites one time.
   // If there are favorites, do not write new ones.
   // We'll revisit this later so we do not overwrite favorites.
+  if (!areFavoriteColorsReadable()) {
+    // Leave the setting alone so the user can fix it instead of losing it.
+    Logger.info('Peacock skipped the starter favorites: peacock.favoriteColors is not a list.');
+    return;
+  }
   const { values: favoritesValues } = getFavoriteColors();
   if (!favoritesValues.length) {
     await writeRecommendedFavoriteColors();

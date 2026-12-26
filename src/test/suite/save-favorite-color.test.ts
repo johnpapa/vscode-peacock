@@ -1,12 +1,14 @@
 import * as vscode from 'vscode';
 import * as assert from 'assert';
 import * as sinon from 'sinon';
-import { Commands, IPeacockSettings } from '../../models';
+import { Commands, IPeacockSettings, StandardSettings } from '../../models';
 import { setupTestSuite, teardownTestSuite, setupTest } from './lib/setup-teardown-test-suite';
 import { executeCommand, lightenActivityBarElementAdjustments } from './lib/constants';
 import {
   getFavoriteColors,
   updateElementAdjustments,
+  updateGlobalConfiguration,
+  updateFavoriteColors,
   getEnvironmentAwareColor,
 } from '../../configuration';
 
@@ -70,5 +72,47 @@ suite('Save favorite color', () => {
     // console.log(`currentColor=${currentColor} and newCurrentColor = ${newCurrentColor}`);
 
     assert.equal(currentColor, newCurrentColor);
+  });
+
+  test('leaves a favorites setting that is not a list alone and says why (#808)', async () => {
+    const { values: favoriteColorsBefore } = getFavoriteColors();
+    const inputStub = sinon.stub(vscode.window, 'showInputBox').resolves(faveName);
+    const messageStub = sinon.stub(vscode.window, 'showInformationMessage');
+
+    try {
+      await updateGlobalConfiguration(StandardSettings.FavoriteColors, 'invalid');
+      await executeCommand(Commands.saveColorToFavorites);
+      await executeCommand(Commands.addRecommendedFavorites);
+
+      const setting = vscode.workspace.getConfiguration('peacock').get('favoriteColors');
+      assert.equal(setting, 'invalid');
+      assert.ok(inputStub.notCalled);
+      assert.equal(messageStub.callCount, 2);
+    } finally {
+      inputStub.restore();
+      messageStub.restore();
+      await updateFavoriteColors(favoriteColorsBefore);
+    }
+  });
+
+  test('does not overwrite a favorites setting that breaks while naming the color (#808)', async () => {
+    const { values: favoriteColorsBefore } = getFavoriteColors();
+    const inputStub = sinon.stub(vscode.window, 'showInputBox').callsFake(async () => {
+      await updateGlobalConfiguration(StandardSettings.FavoriteColors, 'invalid');
+      return faveName;
+    });
+    const messageStub = sinon.stub(vscode.window, 'showInformationMessage');
+
+    try {
+      await executeCommand(Commands.saveColorToFavorites);
+
+      const setting = vscode.workspace.getConfiguration('peacock').get('favoriteColors');
+      assert.equal(setting, 'invalid');
+      assert.equal(messageStub.callCount, 1);
+    } finally {
+      inputStub.restore();
+      messageStub.restore();
+      await updateFavoriteColors(favoriteColorsBefore);
+    }
   });
 });
