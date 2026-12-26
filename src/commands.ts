@@ -19,6 +19,7 @@ import {
   updatePeacockColorInUserSettings,
   updateWorkspaceConfiguration,
   getColorCustomizationConfigFromWorkspace,
+  areFavoriteColorsReadable,
 } from './configuration';
 import { promptForFavoriteColor, promptForFavoriteColorName } from './inputs';
 import { promptForCustomColorViaColorPicker } from './color-picker-webview';
@@ -53,7 +54,14 @@ export async function resetWorkspaceColorsHandler() {
   return State.extensionContext;
 }
 
+const unreadableFavoritesMessage =
+  'Peacock did not change your favorites because the peacock.favoriteColors setting is not a list. Fix or remove it in your settings, then try again.';
+
 export async function saveColorToFavoritesHandler() {
+  if (!areFavoriteColorsReadable()) {
+    notify(unreadableFavoritesMessage, true);
+    return State.extensionContext;
+  }
   const color = getEnvironmentAwareColor();
   if (color) {
     const name = await promptForFavoriteColorName(color);
@@ -121,6 +129,10 @@ export async function changeColorToRandomHandler() {
 }
 
 export async function addRecommendedFavoritesHandler() {
+  if (!areFavoriteColorsReadable()) {
+    notify(unreadableFavoritesMessage, true);
+    return State.extensionContext;
+  }
   await writeRecommendedFavoriteColors();
   return State.extensionContext;
 }
