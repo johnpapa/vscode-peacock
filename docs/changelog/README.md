@@ -8,6 +8,7 @@ All notable changes to the code will be documented in this file.
 
 - Added 21 people with merged pull requests to the contributors list in the README ([#805](https://github.com/johnpapa/vscode-peacock/issues/805))
 - The bug report, feature request, and pull request templates now ask for before and after pictures when a change is visual. The pull request template also moved to `.github/pull_request_template.md`, so GitHub fills it in on new pull requests ([#801](https://github.com/johnpapa/vscode-peacock/pull/801))
+- The guide now explains what stays behind after [uninstalling Peacock](../guide/README.md#uninstalling) and how to clean it up ([#823](https://github.com/johnpapa/vscode-peacock/issues/823))
 
 ### Fixes
 
@@ -27,6 +28,7 @@ All notable changes to the code will be documented in this file.
 - Bumped `dorny/paths-filter`, the CI step that detects docs-only changes, from v3 to v4 ([#772](https://github.com/johnpapa/vscode-peacock/pull/772))
 - Bumped `serve` from 14.2.6 to 14.2.8 and `compression` from 1.8.1 to 1.8.2 ([#798](https://github.com/johnpapa/vscode-peacock/pull/798))
 - Bumped `serialize-javascript` from 7.1.2 to 7.1.6 ([#800](https://github.com/johnpapa/vscode-peacock/pull/800))
+- Bumped 10 development tools, including `eslint` from 10.10.0 to 10.17.0, `vitest` from 5.0.0 to 5.1.2, `webpack` from 5.110.3 to 5.114.1 and `@playwright/test` from 1.63.0 to 1.66.1 ([#810](https://github.com/johnpapa/vscode-peacock/pull/810))
 - The docs link check now skips `brandcolors.net`, which timed out twice in a row on [#755](https://github.com/johnpapa/vscode-peacock/pull/755), so a slow outside site can't fail an unrelated docs PR ([#803](https://github.com/johnpapa/vscode-peacock/pull/803))
 
 ### Tests
