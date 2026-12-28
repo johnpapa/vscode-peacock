@@ -4,6 +4,10 @@ All notable changes to the code will be documented in this file.
 
 ## Unreleased
 
+### Infrastructure
+
+- The Publish workflow now adds the git tag and the GitHub release, with notes from this changelog, once the Marketplace accepts a version ([#829](https://github.com/johnpapa/vscode-peacock/issues/829))
+
 ## 4.5.2 (2026-12-28)
 
 ### Fixes

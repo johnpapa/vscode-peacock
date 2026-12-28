@@ -1,6 +1,7 @@
 name: Publish
 
 # Publishes to the VS Code Marketplace, only when John starts it from the Actions tab.
+# Once the Marketplace accepts the version, it adds the git tag and the GitHub release.
 # There is no publishing token: the Marketplace trusts this repository, this file name
 # and the "marketplace" environment, so renaming any of them stops publishing.
 # https://code.visualstudio.com/api/working-with-extensions/publishing-extension
@@ -20,6 +21,8 @@ env:
 jobs:
   package:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.notes.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
 
@@ -48,10 +51,39 @@ jobs:
             exit 1
           fi
 
+      # Runs before publishing, so a missing changelog section or a tag that is already
+      # on another commit stops the run early.
+      - name: Write the release notes from the changelog
+        id: notes
+        run: |
+          set -o pipefail # a failed tag lookup must stop the run
+          version=$(jq -r .version package.json)
+          tag="v$version"
+          awk -v version="$version" '
+            /^<a name=/ { if (found) exit; next }
+            /^##? / { if (found) exit; if ($2 == version) { found = 1; next } }
+            found
+          ' docs/changelog/README.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error::docs/changelog/README.md has no notes for $version. Add them first."
+            exit 1
+          fi
+          # Links that work inside docs/changelog don't work in a release.
+          sed -i "s#](\.\./#](https://github.com/$GITHUB_REPOSITORY/blob/$tag/docs/#g" notes.md
+          tagged=$(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}" | tail -n 1 | cut -f 1)
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ -n "$tagged" ] && [ "$tagged" != "$GITHUB_SHA" ]; then
+            echo "::error::Tag $tag is already on commit $tagged, not on $GITHUB_SHA."
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          { echo; echo "Release notes for **$tag**:"; echo; cat notes.md; } >> "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/upload-artifact@v7
         with:
           name: extension
-          path: extension.vsix
+          path: |
+            extension.vsix
+            notes.md
           if-no-files-found: error
 
   publish:
@@ -76,3 +108,40 @@ jobs:
         env:
           npm_config_ignore_scripts: 'true'
         run: npx --yes "$VSCE" publish --oidc --packagePath extension.vsix
+
+  # GITHUB_SHA is the commit that was packaged and published, also when this job is rerun.
+  release:
+    needs: [package, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # adds the tag and the release
+    env:
+      TAG: ${{ needs.package.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: extension
+
+      - name: Add the tag and the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -o pipefail
+          case "$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null || true)" in
+            false) echo "Release $TAG already exists, so it was left as it is." ;;
+            true) gh release edit "$TAG" --draft=false --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md ;;
+            *) gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md ;;
+          esac
+          tagged=$(git ls-remote "$GITHUB_SERVER_URL/$GH_REPO" "refs/tags/$TAG" "refs/tags/$TAG^{}" | tail -n 1 | cut -f 1)
+          if [ "$tagged" != "$GITHUB_SHA" ]; then
+            echo "::error::Tag $TAG is on ${tagged:-no commit}, but $GITHUB_SHA was published."
+            exit 1
+          fi
+
+      - name: Explain how to finish
+        if: failure()
+        run: |
+          message="$TAG is published, but its tag or GitHub release is missing or wrong. Select Re-run failed jobs: it won't publish again."
+          echo "::error::$message"
+          echo "$message" >> "$GITHUB_STEP_SUMMARY"
