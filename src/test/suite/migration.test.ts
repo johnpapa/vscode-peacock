@@ -3,6 +3,7 @@ import * as sinon from 'sinon';
 import * as vscode from 'vscode';
 import { backupExistingColorCustomizationsIfNeeded } from '../../configuration/migration';
 import { applyColor } from '../../apply-color';
+import { changeColorToPeacockGreenHandler } from '../../commands';
 import {
   prepareColors,
   updateExcludedSettings,
@@ -182,7 +183,8 @@ suite('Migration Tests', () => {
     test('saves colors added after startup, before a command replaces them', async () => {
       await backupExistingColorCustomizationsIfNeeded();
       await writeWorkspace(colorSection, ownColors);
-      await executeCommand(Commands.changeColorToPeacockGreen);
+      // Called directly: the installed extension keeps its own mark, which tests can't clear.
+      await changeColorToPeacockGreenHandler();
 
       assert.deepStrictEqual(readWorkspace(backupSection), ownColors);
       assert.notDeepStrictEqual(readWorkspace(colorSection), ownColors);
