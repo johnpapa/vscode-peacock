@@ -2,7 +2,9 @@ import * as assert from 'assert';
 import * as sinon from 'sinon';
 import * as vscode from 'vscode';
 import { backupExistingColorCustomizationsIfNeeded } from '../../configuration/migration';
+import { applyColor } from '../../apply-color';
 import {
+  prepareColors,
   updateExcludedSettings,
   updatePeacockColor,
   updatePeacockColorInUserSettings,
@@ -157,6 +159,70 @@ suite('Migration Tests', () => {
       assert.deepStrictEqual(readWorkspace(backupSection), ownColors);
     });
 
+    test('does not change any color while the backup cannot be saved', async () => {
+      await writeWorkspace(colorSection, ownColors);
+      const getConfiguration = vscode.workspace.getConfiguration;
+      sandbox.stub(vscode.workspace, 'getConfiguration').callsFake(((section?: string) => {
+        const config = getConfiguration(section);
+        return {
+          get: config.get.bind(config),
+          inspect: config.inspect.bind(config),
+          update: (key: string, value: unknown, target: vscode.ConfigurationTarget) =>
+            key === backupSection
+              ? Promise.reject(new Error('write failed'))
+              : config.update(key, value, target),
+        };
+      }) as any);
+
+      await assert.rejects(async () => applyColor(peacockGreen), /could not save a copy/);
+      await assert.rejects(async () => applyColor(''), /could not save a copy/);
+      assert.deepStrictEqual(readWorkspace(colorSection), ownColors);
+    });
+
+    test('saves colors added after startup, before a command replaces them', async () => {
+      await backupExistingColorCustomizationsIfNeeded();
+      await writeWorkspace(colorSection, ownColors);
+      await executeCommand(Commands.changeColorToPeacockGreen);
+
+      assert.deepStrictEqual(readWorkspace(backupSection), ownColors);
+      assert.notDeepStrictEqual(readWorkspace(colorSection), ownColors);
+    });
+
+    test('saves colors before removing them when no Peacock color is set', async () => {
+      await writeWorkspace(colorSection, ownColors);
+      await applyColor('');
+
+      assert.deepStrictEqual(readWorkspace(backupSection), ownColors);
+      assert.deepStrictEqual(readWorkspace(colorSection), { 'editor.background': '#101010' });
+    });
+
+    test('does not back up a color preview', async () => {
+      await applyColor(peacockGreen);
+      await applyColor('#123456');
+
+      assert.strictEqual(readWorkspace(backupSection), undefined);
+      assert.strictEqual(messageStub.callCount, 0);
+    });
+
+    test('saves own colors even when one of them matches the color in user settings', async () => {
+      try {
+        await updatePeacockColorInUserSettings(peacockGreen);
+        await updatePeacockColor(undefined);
+        const mixedColors = {
+          ...prepareColors(peacockGreen),
+          'statusBar.background': '#123456',
+        };
+        await writeWorkspace(backupSection, undefined);
+        await saveColorCustomizationsBackupDoneMemento(false);
+        await writeWorkspace(colorSection, mixedColors);
+        await backupExistingColorCustomizationsIfNeeded();
+
+        assert.deepStrictEqual(readWorkspace(backupSection), mixedColors);
+      } finally {
+        await updatePeacockColorInUserSettings(undefined);
+      }
+    });
+
     test('waits until there is a color Peacock would replace', async () => {
       await writeWorkspace(colorSection, { 'editor.background': '#101010' });
       await backupExistingColorCustomizationsIfNeeded();
@@ -178,6 +244,8 @@ suite('Migration Tests', () => {
 
     test('does not back up colors Peacock wrote for the workspace color', async () => {
       await executeCommand(Commands.changeColorToPeacockGreen);
+      // As after an update: an older version colored it and left no mark in this workspace.
+      await saveColorCustomizationsBackupDoneMemento(false);
       await backupExistingColorCustomizationsIfNeeded();
 
       assert.strictEqual(readWorkspace(backupSection), undefined);
@@ -189,6 +257,7 @@ suite('Migration Tests', () => {
         await executeCommand(Commands.changeColorToPeacockGreen);
         await updatePeacockColorInUserSettings(peacockGreen);
         await updatePeacockColor(undefined);
+        await saveColorCustomizationsBackupDoneMemento(false);
         await backupExistingColorCustomizationsIfNeeded();
 
         assert.strictEqual(readWorkspace(backupSection), undefined);
