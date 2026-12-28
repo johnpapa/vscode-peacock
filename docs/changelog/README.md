@@ -8,6 +8,7 @@ All notable changes to the code will be documented in this file.
 
 - Added 21 people with merged pull requests to the contributors list in the README ([#805](https://github.com/johnpapa/vscode-peacock/issues/805))
 - The bug report, feature request, and pull request templates now ask for before and after pictures when a change is visual. The pull request template also moved to `.github/pull_request_template.md`, so GitHub fills it in on new pull requests ([#801](https://github.com/johnpapa/vscode-peacock/pull/801))
+- The guide now explains what stays behind after [uninstalling Peacock](../guide/README.md#uninstalling) and how to clean it up ([#823](https://github.com/johnpapa/vscode-peacock/issues/823))
 
 ### Fixes
 
