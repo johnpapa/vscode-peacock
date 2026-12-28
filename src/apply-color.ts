@@ -8,6 +8,8 @@ import {
   updatePeacockColor,
   updatePeacockRemoteColor,
   getExcludedSettings,
+  backupExistingColorCustomizationsIfNeeded,
+  markWorkspaceColoredByPeacock,
 } from './configuration';
 import { Logger } from './logging';
 import { updateStatusBar } from './statusbar';
@@ -18,11 +20,21 @@ import {
 } from './color-library';
 // import { ConfigurationTarget } from 'vscode';
 
+async function backupBeforeChangingColors() {
+  if (!(await backupExistingColorCustomizationsIfNeeded())) {
+    throw new Error(
+      "Peacock did not change the colors, because it could not save a copy of this workspace's own colors first. Check that the workspace settings can be edited, then try again.",
+    );
+  }
+}
+
 export async function unapplyColors() {
   if (!vscode.workspace.workspaceFolders) {
     // If we are not in a workspace, don't allow Peacock to apply colors or write to settings.
     return;
   }
+
+  await backupBeforeChangingColors();
 
   // Overwite color customizations, without the peacock ones.
   // This preserves any extra ones someone might have.
@@ -93,6 +105,8 @@ export async function applyColor(input: string) {
     return;
   }
 
+  await backupBeforeChangingColors();
+
   const color = getBackgroundColorHex(input);
 
   // Get existing color customizations.
@@ -104,6 +118,7 @@ export async function applyColor(input: string) {
   const colorCustomizations = mergeColorCustomizations(existingColors, updatedColors);
 
   await updateWorkspaceConfiguration(colorCustomizations);
+  await markWorkspaceColoredByPeacock();
   updateStatusBar();
 
   Logger.info(`${extensionShortName}: Peacock is now using ${color}`);

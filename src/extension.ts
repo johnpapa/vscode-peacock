@@ -70,10 +70,14 @@ export async function activate(context: vscode.ExtensionContext) {
      * because they may write peacock settings, and it will fail.
      * This entire function will re-run when a workspace is opened.
      */
-    await backupExistingColorCustomizationsIfNeeded();
-    await checkSurpriseMeOnStartupLogic();
+    const canChangeColors = await backupExistingColorCustomizationsIfNeeded();
+    if (canChangeColors) {
+      await checkSurpriseMeOnStartupLogic();
+    }
     await addLiveShareIntegration(State.extensionContext);
-    await addRemoteIntegration(State.extensionContext);
+    if (canChangeColors) {
+      await addRemoteIntegration(State.extensionContext);
+    }
   } else {
     Logger.info('Peacock is not in a workspace, so Peacock functionality is not available.');
   }
