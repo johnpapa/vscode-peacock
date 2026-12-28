@@ -46,6 +46,24 @@ suite('Migration Tests', () => {
       );
     });
 
+    test('saves the backup in the real workspace settings (#827)', async () => {
+      const backupSection = 'peacock.colorCustomizationsBackup';
+      const config = vscode.workspace.getConfiguration();
+      try {
+        await config.update(
+          backupSection,
+          { 'titleBar.activeBackground': '#123456' },
+          vscode.ConfigurationTarget.Workspace,
+        );
+        assert.deepStrictEqual(
+          vscode.workspace.getConfiguration().inspect(backupSection)?.workspaceValue,
+          { 'titleBar.activeBackground': '#123456' },
+        );
+      } finally {
+        await config.update(backupSection, undefined, vscode.ConfigurationTarget.Workspace);
+      }
+    });
+
     test('should handle empty color customizations', async () => {
       const getConfigStub = sandbox.stub(vscode.workspace, 'getConfiguration');
       const configMock = {
