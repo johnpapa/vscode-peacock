@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.notes.outputs.tag }}
+      version: ${{ steps.notes.outputs.version }}
     steps:
       - uses: actions/checkout@v7
 
@@ -46,6 +47,7 @@ jobs:
           published=$(npx --yes "$VSCE" show "$id" --json | jq -r '.versions[].version') || true
           latest=$(head -n 1 <<< "$published")
           echo "**$id**: this run packaged **$version**. The Marketplace has **${latest:-unknown}**." >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Version $version::This run packaged $id $version. The Marketplace has ${latest:-unknown}."
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && grep -qxF "$version" <<< "$published"; then
             echo "::error::$version is already published. Raise the version in package.json first."
             exit 1
@@ -76,6 +78,7 @@ jobs:
             exit 1
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           { echo; echo "Release notes for **$tag**:"; echo; cat notes.md; } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7
@@ -87,6 +90,8 @@ jobs:
           if-no-files-found: error
 
   publish:
+    # Shows the version on the run page while it waits for approval.
+    name: publish ${{ needs.package.outputs.version }}
     needs: package
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -111,6 +116,7 @@ jobs:
 
   # GITHUB_SHA is the commit that was packaged and published, also when this job is rerun.
   release:
+    name: release ${{ needs.package.outputs.version }}
     needs: [package, publish]
     runs-on: ubuntu-latest
     permissions:
