@@ -56,6 +56,7 @@ jobs:
       - name: Write the release notes from the changelog
         id: notes
         run: |
+          set -o pipefail # a failed tag lookup must stop the run
           version=$(jq -r .version package.json)
           tag="v$version"
           awk -v version="$version" '
@@ -126,11 +127,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            echo "Release $TAG already exists, so it was left as it is."
-          else
-            gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md
-          fi
+          set -o pipefail
+          case "$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null || true)" in
+            false) echo "Release $TAG already exists, so it was left as it is." ;;
+            true) gh release edit "$TAG" --draft=false --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md ;;
+            *) gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md ;;
+          esac
           tagged=$(git ls-remote "$GITHUB_SERVER_URL/$GH_REPO" "refs/tags/$TAG" "refs/tags/$TAG^{}" | tail -n 1 | cut -f 1)
           if [ "$tagged" != "$GITHUB_SHA" ]; then
             echo "::error::Tag $TAG is on ${tagged:-no commit}, but $GITHUB_SHA was published."
