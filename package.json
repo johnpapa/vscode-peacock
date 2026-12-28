@@ -256,6 +256,11 @@
           "default": "",
           "description": "The Peacock color that will be applied to workspaces. This should only be set at the workspace level."
         },
+        "peacock.colorCustomizationsBackup": {
+          "type": "object",
+          "default": {},
+          "description": "A copy of the workbench.colorCustomizations this workspace had before Peacock first started in it. Peacock writes it once per workspace, so you can copy back any colors of your own."
+        },
         "peacock.excludedSettings": {
           "type": "array",
           "default": [],

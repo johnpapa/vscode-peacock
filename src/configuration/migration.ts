@@ -49,26 +49,31 @@ export async function backupExistingColorCustomizationsIfNeeded(): Promise<void>
     Logger.info(
       `${extensionShortName}: Backed up existing workbench.colorCustomizations to ${ColorCustomizationBackupSection}`,
     );
-
-    // Show an informational message to the user
-    const restoreAction = 'View Backup';
-    const response = await vscode.window.showInformationMessage(
-      `${extensionShortName}: Existing workbench.colorCustomizations have been backed up to workspace settings. You can access them anytime.`,
-      restoreAction,
-    );
-
-    if (response === restoreAction) {
-      await vscode.commands.executeCommand('workbench.action.openSettingsJson');
-    }
   } catch (error) {
+    // Leave the backup undone, so it is tried again the next time Peacock starts
     Logger.info(
       `${extensionShortName}: Failed to back up colorCustomizations: ${
         error instanceof Error ? error.message : String(error)
       }`,
     );
+    return;
   }
 
   await saveColorCustomizationsBackupDoneMemento();
+
+  // Show an informational message to the user. Don't wait for it, since it
+  // stays open until the user answers and this runs while Peacock starts.
+  const restoreAction = 'View Backup';
+  void vscode.window
+    .showInformationMessage(
+      `${extensionShortName}: Existing workbench.colorCustomizations have been backed up to workspace settings. You can access them anytime.`,
+      restoreAction,
+    )
+    .then(response => {
+      if (response === restoreAction) {
+        return vscode.commands.executeCommand('workbench.action.openSettingsJson');
+      }
+    });
 }
 
 /**

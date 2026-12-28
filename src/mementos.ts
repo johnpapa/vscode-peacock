@@ -10,9 +10,14 @@ export interface IMementoLog {
 }
 
 const fallbackGlobalMementos = new Map<string, any>();
+const fallbackWorkspaceMementos = new Map<string, any>();
 
 function getGlobalState() {
   return State.extensionContext?.globalState;
+}
+
+function getWorkspaceState() {
+  return State.extensionContext?.workspaceState;
 }
 
 async function saveGlobalMemento(mementoName: string, value: any) {
@@ -113,15 +118,23 @@ export async function resetFavoritesVersionMemento() {
 }
 
 export function getColorCustomizationsBackupDoneMemento(): boolean {
-  const globalState = getGlobalState();
-  if (globalState) {
-    return globalState.get<boolean>(peacockMementos.colorCustomizationsBackupDone, false);
+  const workspaceState = getWorkspaceState();
+  if (workspaceState) {
+    return workspaceState.get<boolean>(peacockMementos.colorCustomizationsBackupDone, false);
   }
-  return fallbackGlobalMementos.get(peacockMementos.colorCustomizationsBackupDone) ?? false;
+  return fallbackWorkspaceMementos.get(peacockMementos.colorCustomizationsBackupDone) ?? false;
 }
 
-export async function saveColorCustomizationsBackupDoneMemento(): Promise<void> {
-  return saveGlobalMemento(peacockMementos.colorCustomizationsBackupDone, true);
+export async function saveColorCustomizationsBackupDoneMemento(value = true): Promise<void> {
+  Logger.info(
+    `${extensionShortName}: Saving the workspaceState ${peacockMementos.colorCustomizationsBackupDone} memento with value ${value}`,
+  );
+  const workspaceState = getWorkspaceState();
+  if (workspaceState) {
+    await workspaceState.update(peacockMementos.colorCustomizationsBackupDone, value);
+    return;
+  }
+  fallbackWorkspaceMementos.set(peacockMementos.colorCustomizationsBackupDone, value);
 }
 
 export function getMementos() {
