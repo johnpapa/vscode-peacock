@@ -2,14 +2,29 @@ import * as assert from 'assert';
 import * as sinon from 'sinon';
 import * as vscode from 'vscode';
 import { backupExistingColorCustomizationsIfNeeded } from '../../configuration/migration';
-import { saveColorCustomizationsBackupDoneMemento } from '../../mementos';
+import {
+  updateExcludedSettings,
+  updatePeacockColor,
+  updatePeacockColorInUserSettings,
+} from '../../configuration';
+import {
+  getColorCustomizationsBackupDoneMemento,
+  saveColorCustomizationsBackupDoneMemento,
+} from '../../mementos';
+import { Commands, IPeacockSettings, peacockGreen } from '../../models';
+import { executeCommand } from './lib/constants';
+import { setupTest, setupTestSuite, teardownTestSuite } from './lib/setup-teardown-test-suite';
+
+const backupSection = 'peacock.colorCustomizationsBackup';
+const colorSection = 'workbench.colorCustomizations';
 
 suite('Migration Tests', () => {
   suite('Backup Existing Color Customizations', () => {
     let sandbox: sinon.SinonSandbox;
 
-    setup(() => {
+    setup(async () => {
       sandbox = sinon.createSandbox();
+      await saveColorCustomizationsBackupDoneMemento(false);
     });
 
     teardown(() => {
@@ -46,24 +61,6 @@ suite('Migration Tests', () => {
       );
     });
 
-    test('saves the backup in the real workspace settings (#827)', async () => {
-      const backupSection = 'peacock.colorCustomizationsBackup';
-      const config = vscode.workspace.getConfiguration();
-      try {
-        await config.update(
-          backupSection,
-          { 'titleBar.activeBackground': '#123456' },
-          vscode.ConfigurationTarget.Workspace,
-        );
-        assert.deepStrictEqual(
-          vscode.workspace.getConfiguration().inspect(backupSection)?.workspaceValue,
-          { 'titleBar.activeBackground': '#123456' },
-        );
-      } finally {
-        await config.update(backupSection, undefined, vscode.ConfigurationTarget.Workspace);
-      }
-    });
-
     test('should handle empty color customizations', async () => {
       const getConfigStub = sandbox.stub(vscode.workspace, 'getConfiguration');
       const configMock = {
@@ -82,6 +79,131 @@ suite('Migration Tests', () => {
         false,
         'update should not be called if there are no existing color customizations',
       );
+    });
+  });
+
+  suite('Backup against real VS Code settings (#827)', () => {
+    const ownColors = { 'titleBar.activeBackground': '#123456', 'editor.background': '#101010' };
+    const originalValues = {} as IPeacockSettings;
+    let sandbox: sinon.SinonSandbox;
+    let messageStub: sinon.SinonStub;
+
+    const readWorkspace = (section: string) =>
+      vscode.workspace.getConfiguration().inspect(section)?.workspaceValue;
+    const writeWorkspace = (section: string, value: unknown) =>
+      vscode.workspace
+        .getConfiguration()
+        .update(section, value, vscode.ConfigurationTarget.Workspace);
+
+    suiteSetup(async () => {
+      await setupTestSuite(originalValues);
+    });
+    suiteTeardown(async () => {
+      await teardownTestSuite(originalValues);
+    });
+
+    setup(async () => {
+      await setupTest();
+      await writeWorkspace(colorSection, undefined);
+      await writeWorkspace(backupSection, undefined);
+      await saveColorCustomizationsBackupDoneMemento(false);
+      sandbox = sinon.createSandbox();
+      // Never answered, like a message the user leaves open.
+      messageStub = sandbox
+        .stub(vscode.window, 'showInformationMessage')
+        .returns(new Promise(() => undefined));
+    });
+
+    teardown(async () => {
+      sandbox.restore();
+      await writeWorkspace(colorSection, undefined);
+      await writeWorkspace(backupSection, undefined);
+    });
+
+    test('saves the colors once, without waiting for the message', async () => {
+      await writeWorkspace(colorSection, ownColors);
+
+      await backupExistingColorCustomizationsIfNeeded();
+      assert.deepStrictEqual(readWorkspace(backupSection), ownColors);
+      assert.strictEqual(getColorCustomizationsBackupDoneMemento(), true);
+
+      await executeCommand(Commands.changeColorToPeacockGreen);
+      await backupExistingColorCustomizationsIfNeeded();
+      assert.deepStrictEqual(readWorkspace(backupSection), ownColors);
+      assert.strictEqual(messageStub.callCount, 1);
+    });
+
+    test('tries again next time when the backup could not be saved', async () => {
+      await writeWorkspace(colorSection, ownColors);
+      const getConfiguration = vscode.workspace.getConfiguration;
+      const configStub = sandbox.stub(vscode.workspace, 'getConfiguration').callsFake(((
+        section?: string,
+      ) => {
+        const config = getConfiguration(section);
+        return {
+          get: config.get.bind(config),
+          inspect: config.inspect.bind(config),
+          update: () => Promise.reject(new Error('write failed')),
+        };
+      }) as any);
+
+      await backupExistingColorCustomizationsIfNeeded();
+      configStub.restore();
+      assert.strictEqual(getColorCustomizationsBackupDoneMemento(), false);
+      assert.strictEqual(messageStub.callCount, 0);
+
+      await backupExistingColorCustomizationsIfNeeded();
+      assert.deepStrictEqual(readWorkspace(backupSection), ownColors);
+    });
+
+    test('waits until there is a color Peacock would replace', async () => {
+      await writeWorkspace(colorSection, { 'editor.background': '#101010' });
+      await backupExistingColorCustomizationsIfNeeded();
+      assert.strictEqual(readWorkspace(backupSection), undefined);
+
+      await writeWorkspace(colorSection, ownColors);
+      await backupExistingColorCustomizationsIfNeeded();
+      assert.deepStrictEqual(readWorkspace(backupSection), ownColors);
+    });
+
+    test('skips colors the user excluded from Peacock', async () => {
+      await updateExcludedSettings(['titleBar.activeBackground']);
+      await writeWorkspace(colorSection, ownColors);
+      await backupExistingColorCustomizationsIfNeeded();
+      await updateExcludedSettings([]);
+
+      assert.strictEqual(readWorkspace(backupSection), undefined);
+    });
+
+    test('does not back up colors Peacock wrote for the workspace color', async () => {
+      await executeCommand(Commands.changeColorToPeacockGreen);
+      await backupExistingColorCustomizationsIfNeeded();
+
+      assert.strictEqual(readWorkspace(backupSection), undefined);
+      assert.strictEqual(messageStub.callCount, 0);
+    });
+
+    test('does not back up colors Peacock wrote for the color in user settings', async () => {
+      try {
+        await executeCommand(Commands.changeColorToPeacockGreen);
+        await updatePeacockColorInUserSettings(peacockGreen);
+        await updatePeacockColor(undefined);
+        await backupExistingColorCustomizationsIfNeeded();
+
+        assert.strictEqual(readWorkspace(backupSection), undefined);
+        assert.strictEqual(messageStub.callCount, 0);
+      } finally {
+        await updatePeacockColorInUserSettings(undefined);
+      }
+    });
+
+    test('keeps an earlier backup', async () => {
+      const earlierBackup = { 'titleBar.activeBackground': '#abcdef' };
+      await writeWorkspace(backupSection, earlierBackup);
+      await writeWorkspace(colorSection, ownColors);
+      await backupExistingColorCustomizationsIfNeeded();
+
+      assert.deepStrictEqual(readWorkspace(backupSection), earlierBackup);
     });
   });
 });

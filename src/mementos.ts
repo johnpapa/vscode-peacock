@@ -10,6 +10,7 @@ export interface IMementoLog {
 }
 
 const fallbackGlobalMementos = new Map<string, any>();
+const fallbackWorkspaceMementos = new Map<string, any>();
 
 function getGlobalState() {
   return State.extensionContext?.globalState;
@@ -112,16 +113,27 @@ export async function resetFavoritesVersionMemento() {
   await ec.globalState.update(peacockMementos.surpriseMeStartupSelections, undefined);
 }
 
+// Kept per workspace, because each workspace has its own colors to back up.
 export function getColorCustomizationsBackupDoneMemento(): boolean {
-  const globalState = getGlobalState();
-  if (globalState) {
-    return globalState.get<boolean>(peacockMementos.colorCustomizationsBackupDone, false);
+  const name = peacockMementos.colorCustomizationsBackupDone;
+  const workspaceState = State.extensionContext?.workspaceState;
+  if (workspaceState) {
+    return workspaceState.get<boolean>(name, false);
   }
-  return fallbackGlobalMementos.get(peacockMementos.colorCustomizationsBackupDone) ?? false;
+  return fallbackWorkspaceMementos.get(name) ?? false;
 }
 
-export async function saveColorCustomizationsBackupDoneMemento(): Promise<void> {
-  return saveGlobalMemento(peacockMementos.colorCustomizationsBackupDone, true);
+export async function saveColorCustomizationsBackupDoneMemento(done = true): Promise<void> {
+  const name = peacockMementos.colorCustomizationsBackupDone;
+  Logger.info(
+    `${extensionShortName}: Saving the workspaceState ${name} memento with value ${done}`,
+  );
+  const workspaceState = State.extensionContext?.workspaceState;
+  if (workspaceState) {
+    await workspaceState.update(name, done);
+    return;
+  }
+  fallbackWorkspaceMementos.set(name, done);
 }
 
 export function getMementos() {

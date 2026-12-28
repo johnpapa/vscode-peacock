@@ -12,6 +12,7 @@ All notable changes to the code will be documented in this file.
 
 ### Fixes
 
+- Fixed Peacock never saving a copy of the colors a workspace already had ([#827](https://github.com/johnpapa/vscode-peacock/issues/827)). VS Code refused the write because `peacock.colorCustomizationsBackup` wasn't declared as a setting, and Peacock marked the backup as done anyway, for every workspace at once. Each workspace now gets its own backup the first time it has colors Peacock would replace. Workspaces Peacock already colored are left alone. Thanks to [@Chandra-Prakash-TS](https://github.com/Chandra-Prakash-TS) for the fix
 - Fixed Peacock failing to start when `peacock.favoriteColors` is set to something other than a list, such as a string or `null` ([#808](https://github.com/johnpapa/vscode-peacock/issues/808)). Peacock now treats it as having no favorites and leaves the setting as it is, so you can fix it. The commands that save favorites say why they did nothing
 - Fixed the active activity bar icon being unreadable on some Peacock colors under VS Code's Modern UI ([#785](https://github.com/johnpapa/vscode-peacock/issues/785), related to [#652](https://github.com/johnpapa/vscode-peacock/issues/652)). Modern UI draws the active icon with its own `modernActivityBarItem.activeForeground` token, which Peacock never set, so the theme's fixed color (for example a near-white icon on a light Peacock bar) could apply. Peacock now writes it, respecting `keepForegroundColor`
 
