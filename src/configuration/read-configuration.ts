@@ -212,11 +212,17 @@ export function getSquigglyBeGone() {
   return readConfiguration<boolean>(StandardSettings.SquigglyBeGone, false);
 }
 
+export function areFavoriteColorsReadable() {
+  // VS Code hands back whatever is in settings.json, even when it isn't the array we declare.
+  const favoriteColors = readConfiguration<unknown>(StandardSettings.FavoriteColors);
+  return favoriteColors === null || favoriteColors === undefined || Array.isArray(favoriteColors);
+}
+
 export function getFavoriteColors() {
   const sep = favoriteColorSeparator;
-  let values = readConfiguration<IFavoriteColors[]>(StandardSettings.FavoriteColors);
+  const favoriteColors = readConfiguration<unknown>(StandardSettings.FavoriteColors);
+  const values: IFavoriteColors[] = Array.isArray(favoriteColors) ? favoriteColors : [];
   const menu = values.map(fav => `${fav.name} ${sep} ${fav.value}`);
-  values = values || [];
   return {
     menu,
     values,
