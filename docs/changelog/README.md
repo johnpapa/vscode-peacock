@@ -4,16 +4,18 @@ All notable changes to the code will be documented in this file.
 
 ## Unreleased
 
-### Docs
-
-- Added 21 people with merged pull requests to the contributors list in the README ([#805](https://github.com/johnpapa/vscode-peacock/issues/805))
-- The bug report, feature request, and pull request templates now ask for before and after pictures when a change is visual. The pull request template also moved to `.github/pull_request_template.md`, so GitHub fills it in on new pull requests ([#801](https://github.com/johnpapa/vscode-peacock/pull/801))
-- The guide now explains what stays behind after [uninstalling Peacock](../guide/README.md#uninstalling) and how to clean it up ([#823](https://github.com/johnpapa/vscode-peacock/issues/823))
+## 4.5.2 (2026-12-28)
 
 ### Fixes
 
 - Fixed Peacock failing to start when `peacock.favoriteColors` is set to something other than a list, such as a string or `null` ([#808](https://github.com/johnpapa/vscode-peacock/issues/808)). Peacock now treats it as having no favorites and leaves the setting as it is, so you can fix it. The commands that save favorites say why they did nothing
 - Fixed the active activity bar icon being unreadable on some Peacock colors under VS Code's Modern UI ([#785](https://github.com/johnpapa/vscode-peacock/issues/785), related to [#652](https://github.com/johnpapa/vscode-peacock/issues/652)). Modern UI draws the active icon with its own `modernActivityBarItem.activeForeground` token, which Peacock never set, so the theme's fixed color (for example a near-white icon on a light Peacock bar) could apply. Peacock now writes it, respecting `keepForegroundColor`
+
+### Docs
+
+- Added 21 people with merged pull requests to the contributors list in the README ([#805](https://github.com/johnpapa/vscode-peacock/issues/805))
+- The bug report, feature request, and pull request templates now ask for before and after pictures when a change is visual. The pull request template also moved to `.github/pull_request_template.md`, so GitHub fills it in on new pull requests ([#801](https://github.com/johnpapa/vscode-peacock/pull/801))
+- The guide now explains what stays behind after [uninstalling Peacock](../guide/README.md#uninstalling) and how to clean it up ([#823](https://github.com/johnpapa/vscode-peacock/issues/823))
 
 ### Infrastructure
 
@@ -30,6 +32,7 @@ All notable changes to the code will be documented in this file.
 - Bumped `serve` from 14.2.6 to 14.2.8 and `compression` from 1.8.1 to 1.8.2 ([#798](https://github.com/johnpapa/vscode-peacock/pull/798))
 - Bumped `serialize-javascript` from 7.1.2 to 7.1.6 ([#800](https://github.com/johnpapa/vscode-peacock/pull/800))
 - The docs link check now skips `brandcolors.net`, which timed out twice in a row on [#755](https://github.com/johnpapa/vscode-peacock/pull/755), so a slow outside site can't fail an unrelated docs PR ([#803](https://github.com/johnpapa/vscode-peacock/pull/803))
+- Bumped 10 development dependencies: `@playwright/test` to 1.66.1, `@types/sinon` to 22.0.2, `@vitest/coverage-v8` and `vitest` to 5.1.2, `eslint` to 10.17.0, `eslint-config-prettier` to 10.2.0, `mocha` to 12.0.3, `typescript-eslint` to 8.76.0, `webpack` to 5.114.1 and `webpack-cli` to 7.3.3 ([#810](https://github.com/johnpapa/vscode-peacock/pull/810))
 
 ### Tests
 
