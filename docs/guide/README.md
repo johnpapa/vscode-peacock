@@ -13,6 +13,21 @@ Subtly change the color of your Visual Studio Code workspace. Ideal when you hav
 
 > You can also [install Peacock from the marketplace here](https://marketplace.visualstudio.com/items?itemName=johnpapa.vscode-peacock&wt.mc_id=vscodepeacock-github-jopapa)
 
+### Uninstalling
+
+Uninstalling or disabling Peacock leaves its colors and settings in place, and your original colors don't come back by themselves. To clean up, run one of these from the Command Palette **before** you uninstall:
+
+- **Peacock: Reset Workspace Colors** removes Peacock's colors from the workspace that is open. Run it in each workspace you colored. If you also set a Peacock color in your user settings, that color comes back, so use the next command instead.
+- **Peacock: Remove All Global and Workspace Colors** does the same, and also removes the Peacock color from your user settings.
+
+You can also reset a workspace to stop coloring it without uninstalling. Turn off `peacock.surpriseMeOnStartup` first if you use it, or Peacock picks a new color the next time you open the workspace.
+
+Both commands keep color customizations that Peacock doesn't manage. If you had your own value for a color that Peacock changed, add it again yourself.
+
+Other Peacock settings, such as your favorite colors, stay in your user settings. They do nothing without Peacock.
+
+If you already uninstalled Peacock, you can safely delete what it left in the workspace's settings, usually `.vscode/settings.json`: the settings that start with `peacock.`, and the colors it added under `workbench.colorCustomizations`. Keep any colors there that you added yourself. If you see `peacock.colorCustomizationsBackup`, it is a copy of the colors you had before Peacock, so copy what you want from it before you delete it.
+
 ## Quick Usage
 
 Let's see Peacock in action!
