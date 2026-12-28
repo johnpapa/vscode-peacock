@@ -64,6 +64,7 @@ suite('Migration Tests', () => {
     test('should handle empty color customizations', async () => {
       const getConfigStub = sandbox.stub(vscode.workspace, 'getConfiguration');
       const configMock = {
+        get: (_section: string, defaultValue: unknown) => defaultValue,
         update: sandbox.stub(),
       };
       getConfigStub.returns(configMock as any);
