@@ -16,6 +16,9 @@ All notable changes to the code will be documented in this file.
 - Fixed a settings change sometimes bringing back a Peacock color that was just reset ([#837](https://github.com/johnpapa/vscode-peacock/pull/837))
 - Fixed remote windows losing their color after a settings change when `peacock.color` is set and `peacock.remoteColor` isn't ([#838](https://github.com/johnpapa/vscode-peacock/pull/838)). The status bar, Darken, Lighten and the other commands now use `peacock.color` there too
 - Fixed pressing Esc in Change to a Favorite Color saving the color from the user settings in the workspace settings, and removing your own colors when no Peacock color is set ([#838](https://github.com/johnpapa/vscode-peacock/pull/838))
+- Fixed Reset Workspace Colors deleting the Live Share colors from your user settings, which affected every workspace ([#839](https://github.com/johnpapa/vscode-peacock/pull/839)). Remove All Global and Workspace Colors still removes them
+- Fixed the side bar color staying after a reset, with no command to remove it ([#839](https://github.com/johnpapa/vscode-peacock/pull/839)). A side bar color you set yourself stays
+- Fixed the status bar showing the old color after a reset ([#839](https://github.com/johnpapa/vscode-peacock/pull/839))
 
 ### Docs
 

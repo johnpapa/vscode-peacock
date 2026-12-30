@@ -6,7 +6,12 @@ import {
   updatePeacockColorInUserSettings,
   updatePeacockColor,
   getPeacockColor,
+  getLiveShareColor,
+  updateLiveShareColor,
 } from '../../configuration';
+import { changeColorToPeacockGreenHandler, resetWorkspaceColorsHandler } from '../../commands';
+import { getStatusBarItem } from '../../statusbar';
+import { LiveShareSettings } from '../../live-share';
 import { executeCommand } from './lib/constants';
 
 suite('Reset Tests', () => {
@@ -83,5 +88,42 @@ suite('Reset Tests', () => {
 
     const appliedAfter = getOriginalColorsForAllElements();
     assert.ok(!appliedAfter[ElementNames.statusBar], 'Colors should be cleared after reset');
+  });
+
+  test('reset clears the color in the status bar', async () => {
+    // Tests can't read the running extension's own item, so call the handlers directly.
+    await changeColorToPeacockGreenHandler();
+    const item = getStatusBarItem();
+    assert.ok(item.text.endsWith(peacockGreen));
+
+    await resetWorkspaceColorsHandler();
+    assert.strictEqual(item.text, '');
+  });
+
+  suite('Live Share colors in the user settings', () => {
+    const getLiveShareColors = () => [
+      getLiveShareColor(LiveShareSettings.VSLSShareColor),
+      getLiveShareColor(LiveShareSettings.VSLSJoinColor),
+    ];
+
+    setup(async () => {
+      await updateLiveShareColor(LiveShareSettings.VSLSShareColor, peacockGreen);
+      await updateLiveShareColor(LiveShareSettings.VSLSJoinColor, azureBlue);
+    });
+
+    teardown(async () => {
+      await updateLiveShareColor(LiveShareSettings.VSLSShareColor, undefined);
+      await updateLiveShareColor(LiveShareSettings.VSLSJoinColor, undefined);
+    });
+
+    test('stay when resetting workspace colors', async () => {
+      await executeCommand(Commands.resetWorkspaceColors);
+      assert.deepStrictEqual(getLiveShareColors(), [peacockGreen, azureBlue]);
+    });
+
+    test('are removed when removing all colors', async () => {
+      await executeCommand(Commands.removeAllColors);
+      assert.deepStrictEqual(getLiveShareColors(), ['', '']);
+    });
   });
 });

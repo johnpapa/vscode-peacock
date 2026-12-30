@@ -39,6 +39,7 @@ import { applyColor, applyColorFromSettings, updateColorSetting } from './apply-
 import { isValidColorInput } from './color-library';
 import { Logger } from './logging';
 import { addLiveShareIntegration, getShownColor } from './live-share';
+import { updateStatusBar } from './statusbar';
 import { addRemoteIntegration } from './remote';
 import {
   saveFavoritesVersionGlobalMemento,
@@ -135,6 +136,7 @@ function applyPeacock(): (e: vscode.ConfigurationChangeEvent) => any {
       );
       await applyColorFromSettings(color);
     }
+    updateStatusBar();
   };
 }
 
