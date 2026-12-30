@@ -9,8 +9,8 @@ import {
   extensionShortName,
   AffectedSettings,
   getExtension,
-  timeout,
 } from '../../models';
+import { LiveShareSettings } from '../../live-share';
 import { setupTestSuite, teardownTestSuite, setupTest } from './lib/setup-teardown-test-suite';
 
 suite('Basic Extension Tests', () => {
@@ -25,26 +25,12 @@ suite('Basic Extension Tests', () => {
     extension = getExtension() as vscode.Extension<any>;
   });
 
-  test('Sample Test', async () => {
-    assert.equal(-1, [1, 2, 3].indexOf(5));
-  });
-
   test('Activation test', async () => {
     await extension.activate();
     assert.equal(extension.isActive, true);
   });
 
-  test('Extension loads in VSCode and is active', async () => {
-    // Hopefully a timeout will allow the extension to activate within Windows
-    // otherwise we get a false result.
-    // let extension = getExtension() as vscode.Extension<any>;
-
-    await timeout(3000);
-    assert.equal(extension.isActive, true);
-  });
-
   test('Commands exist in package.json', () => {
-    // let extension = getExtension() as vscode.Extension<any>;
     const commandCollection: ICommand[] = extension.packageJSON.contributes.commands;
     const indexedCommands: { [idx: string]: Commands } = Commands as any;
     for (const command in Commands) {
@@ -54,8 +40,6 @@ suite('Basic Extension Tests', () => {
   });
 
   test('Settings exist in package.json', () => {
-    // let extension = getExtension() as vscode.Extension<any>;
-
     const config: IConfiguration = extension.packageJSON.contributes.configuration;
     const properties = Object.keys(config.properties);
     const indexedSettings: { [idx: string]: StandardSettings } = StandardSettings as any;
@@ -68,7 +52,6 @@ suite('Basic Extension Tests', () => {
   });
 
   test('AffectedSettings exist in package.json', () => {
-    // let extension = getExtension() as vscode.Extension<any>;
     const config: IConfiguration = extension.packageJSON.contributes.configuration;
     const properties = Object.keys(config.properties);
     const indexedSettings: { [idx: string]: AffectedSettings } = AffectedSettings as any;
@@ -80,20 +63,20 @@ suite('Basic Extension Tests', () => {
     }
   });
 
-  test('package.json commands registered in extension', done => {
-    // let extension = getExtension() as vscode.Extension<any>;
+  test('Live Share settings exist in package.json', () => {
+    const config: IConfiguration = extension.packageJSON.contributes.configuration;
+    Object.values(LiveShareSettings).forEach(setting => {
+      assert.ok(config.properties[`${extensionShortName}.${setting}`], setting);
+    });
+  });
 
-    const commandStrings: string[] = extension.packageJSON.contributes.commands.map(
+  test('every command in package.json is registered, and every registered one is in package.json', async () => {
+    const inPackageJson: string[] = extension.packageJSON.contributes.commands.map(
       (c: ICommand) => c.command,
     );
-
-    vscode.commands.getCommands(true).then((allCommands: string[]) => {
-      const commands = allCommands.filter(c => c.startsWith(`${extensionShortName}.`));
-      commands.forEach(command => {
-        const result = commandStrings.some(c => c === command);
-        assert.ok(result);
-      });
-      done();
-    });
+    const registered = (await vscode.commands.getCommands(true)).filter(c =>
+      c.startsWith(`${extensionShortName}.`),
+    );
+    assert.deepStrictEqual(registered.sort(), inPackageJson.sort());
   });
 });

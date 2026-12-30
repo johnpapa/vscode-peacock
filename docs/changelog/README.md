@@ -44,6 +44,10 @@ All notable changes to the code will be documented in this file.
 - The Publish workflow now shows the version in the names of its jobs, so it's easy to check before approving ([#832](https://github.com/johnpapa/vscode-peacock/issues/832))
 - The docs workflow now lets only the deploy job publish pages, a docs pull request can no longer cancel a waiting deploy from `main`, and the link checker is pinned to a commit ([#842](https://github.com/johnpapa/vscode-peacock/pull/842))
 
+### Tests
+
+- Removed tests that repeated others or couldn't fail, fixed tests that didn't check what their name said, and added tests for settings and commands that had none ([#843](https://github.com/johnpapa/vscode-peacock/pull/843))
+
 ## 4.5.2 (2026-12-28)
 
 ### Fixes

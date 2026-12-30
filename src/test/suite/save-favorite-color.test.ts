@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as assert from 'assert';
 import * as sinon from 'sinon';
-import { Commands, IPeacockSettings, StandardSettings } from '../../models';
+import { Commands, IPeacockSettings, peacockGreen, StandardSettings } from '../../models';
 import { setupTestSuite, teardownTestSuite, setupTest } from './lib/setup-teardown-test-suite';
 import { executeCommand, lightenActivityBarElementAdjustments } from './lib/constants';
 import {
@@ -36,7 +36,7 @@ suite('Save favorite color', () => {
     const { values: favoriteColors } = getFavoriteColors();
     stub.restore();
 
-    assert.ok(favoriteColors.some(f => f.name === faveName));
+    assert.ok(favoriteColors.some(f => f.name === faveName && f.value === peacockGreen));
   });
 
   test('with no name should not add the favorite', async () => {
@@ -69,9 +69,19 @@ suite('Save favorite color', () => {
     stub.restore();
 
     const newCurrentColor = getEnvironmentAwareColor();
-    // console.log(`currentColor=${currentColor} and newCurrentColor = ${newCurrentColor}`);
 
     assert.equal(currentColor, newCurrentColor);
+  });
+
+  test('does not ask for a name when no color is set', async () => {
+    await executeCommand(Commands.resetWorkspaceColors);
+    const inputStub = sinon.stub(vscode.window, 'showInputBox').resolves(faveName);
+    try {
+      await executeCommand(Commands.saveColorToFavorites);
+      assert.ok(inputStub.notCalled);
+    } finally {
+      inputStub.restore();
+    }
   });
 
   test('leaves a favorites setting that is not a list alone and says why (#808)', async () => {

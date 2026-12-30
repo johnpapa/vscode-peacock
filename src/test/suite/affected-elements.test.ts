@@ -19,6 +19,7 @@ import {
   getElementStyle,
   getColorCustomizationConfig,
   updateAffectedElements,
+  updateSquigglyBeGone,
 } from '../../configuration';
 import {
   getColorBrightness,
@@ -33,6 +34,27 @@ suite('Affected elements', () => {
   suiteSetup(async () => await setupTestSuite(originalValues));
   suiteTeardown(async () => await teardownTestSuite(originalValues));
   setup(async () => await setupTest());
+
+  test('squigglyBeGone hides the squiggles, and only when it is on', async () => {
+    const squiggles = [
+      ColorSettings.squigglyBeGone_error,
+      ColorSettings.squigglyBeGone_warning,
+      ColorSettings.squigglyBeGone_info,
+    ];
+    try {
+      await updateSquigglyBeGone(true);
+      await executeCommand(Commands.changeColorToPeacockGreen);
+      let config = getColorCustomizationConfig();
+      squiggles.forEach(setting => assert.equal(config[setting], '#00000000'));
+
+      await updateSquigglyBeGone(false);
+      await executeCommand(Commands.changeColorToPeacockGreen);
+      config = getColorCustomizationConfig();
+      squiggles.forEach(setting => assert.ok(!config[setting]));
+    } finally {
+      await updateSquigglyBeGone(false);
+    }
+  });
 
   suite('keep foreground color = false', () => {
     let originalValue: boolean;
@@ -74,26 +96,6 @@ suite('Affected elements', () => {
     });
   });
 
-  suite('keep badge color = false', () => {
-    let originalValue: boolean;
-    suiteSetup(async () => {
-      originalValue = getKeepBadgeColor();
-      await updateKeepBadgeColor(false);
-    });
-
-    test('sets all color customizations for affected elements', async () => {
-      await testsSetsColorCustomizationsForAffectedElements();
-    });
-
-    test('does not set color customizations for elements not affected', async () => {
-      await testsDoesNotSetColorCustomizationsForAffectedElements();
-    });
-
-    suiteTeardown(async () => {
-      await updateKeepBadgeColor(originalValue);
-    });
-  });
-
   suite('keep badge color = true', () => {
     let originalValue: boolean;
     suiteSetup(async () => {
@@ -103,10 +105,6 @@ suite('Affected elements', () => {
 
     test('sets all color customizations for affected elements', async () => {
       await testsSetsColorCustomizationsForAffectedElements();
-    });
-
-    test('does not set color customizations for elements not affected', async () => {
-      await testsDoesNotSetColorCustomizationsForAffectedElements();
     });
 
     suiteTeardown(async () => {
@@ -441,7 +439,7 @@ suite('Affected elements', () => {
       );
     });
 
-    test('status bar remote host styles are not set when status bar is affected', async () => {
+    test('status bar remote host styles are not set when status bar is not affected', async () => {
       await updateAffectedElements({
         statusBar: false,
       } as IPeacockAffectedElementSettings);
@@ -450,6 +448,26 @@ suite('Affected elements', () => {
       const config = getColorCustomizationConfig();
       assert.ok(!config[ColorSettings.statusBarItem_remoteBackground]);
       assert.ok(!config[ColorSettings.statusBarItem_remoteForeground]);
+
+      await updateAffectedElements(allAffectedElements);
+    });
+
+    test('borders match the bars when statusAndTitleBorders is affected', async () => {
+      const bars = { statusBar: true, titleBar: true };
+      await updateAffectedElements({
+        ...bars,
+        statusAndTitleBorders: true,
+      } as IPeacockAffectedElementSettings);
+      await executeCommand(Commands.changeColorToPeacockGreen);
+      let config = getColorCustomizationConfig();
+      assert.equal(config[ColorSettings.statusBar_border], peacockGreen);
+      assert.equal(config[ColorSettings.titleBar_border], peacockGreen);
+
+      await updateAffectedElements(bars as IPeacockAffectedElementSettings);
+      await executeCommand(Commands.changeColorToPeacockGreen);
+      config = getColorCustomizationConfig();
+      assert.ok(!config[ColorSettings.statusBar_border]);
+      assert.ok(!config[ColorSettings.titleBar_border]);
 
       await updateAffectedElements(allAffectedElements);
     });
@@ -569,7 +587,7 @@ suite('Affected elements', () => {
       await executeCommand(Commands.changeColorToPeacockGreen);
       const config = getColorCustomizationConfig();
       assert.ok(!config[ColorSettings.activityBar_badgeBackground]);
-      assert.ok(!config[ColorSettings.activityBar_badgeBackground]);
+      assert.ok(!config[ColorSettings.activityBar_badgeForeground]);
 
       await updateAffectedElements(allAffectedElements);
     });

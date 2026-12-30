@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { canSaveFavoriteColor, getSideBarDarknessOptions } from '../../commands-helpers';
+import {
+  canSaveFavoriteColor,
+  getSideBarDarkenedColor,
+  getSideBarDarknessOptions,
+} from '../../commands-helpers';
+import { getDarkenedColorHex } from '../../color-library';
 
 describe('Commands helpers', () => {
   describe('canSaveFavoriteColor', () => {
@@ -22,6 +27,15 @@ describe('Commands helpers', () => {
     it('returns only darkness options when sidebar color is not set', () => {
       const options = getSideBarDarknessOptions(undefined);
       expect(options.map(o => o.label)).toEqual(['Dark', 'Darker', 'Darkest']);
+    });
+  });
+
+  describe('getSideBarDarkenedColor', () => {
+    it('darkens by 10% for each level', () => {
+      expect(getSideBarDarkenedColor('#42b883', 0)).toBe('#42b883');
+      const dark = getDarkenedColorHex('#42b883', 10);
+      expect(getSideBarDarkenedColor('#42b883', 1)).toBe(dark);
+      expect(getSideBarDarkenedColor('#42b883', 2)).toBe(getDarkenedColorHex(dark, 10));
     });
   });
 });

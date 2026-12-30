@@ -5,6 +5,7 @@ import {
   getColorCustomizationConfig,
   getDarkenLightenPercentage,
   getPeacockColor,
+  updateDarkenLightenPercentage,
 } from '../../configuration';
 import { executeCommand } from './lib/constants';
 import { getLightenedColorHex, getDarkenedColorHex } from '../../color-library';
@@ -48,5 +49,17 @@ suite('Darken/Lighten commands', () => {
     const expected = getDarkenedColorHex(getDarkenedColorHex(peacockGreen, percentage), percentage);
     assert.equal(getPeacockColor(), expected);
     assert.equal(getColorCustomizationConfig()[ColorSettings.titleBar_activeBackground], expected);
+  });
+
+  test('uses darkenLightenPercentage and saves the color', async () => {
+    const original = getDarkenLightenPercentage();
+    try {
+      await updateDarkenLightenPercentage(25);
+      await executeCommand(Commands.changeColorToPeacockGreen);
+      await executeCommand(Commands.darken);
+      assert.equal(getPeacockColor(), getDarkenedColorHex(peacockGreen, 25));
+    } finally {
+      await updateDarkenLightenPercentage(original);
+    }
   });
 });
