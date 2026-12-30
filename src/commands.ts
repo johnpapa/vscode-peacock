@@ -20,6 +20,8 @@ import {
   writeRecommendedFavoriteColors,
   updatePeacockColor,
   getEnvironmentAwareColor,
+  getPeacockColor,
+  getPeacockRemoteColor,
   updatePeacockRemoteColor,
   updatePeacockRemoteColorInUserSettings,
   updatePeacockColorInUserSettings,
@@ -36,13 +38,18 @@ import {
 } from './commands-helpers';
 
 import { getShownColor, resetLiveSharePreviousColors } from './live-share';
+import { getSideBarColorMemento, saveSideBarColorMemento } from './mementos';
 import { notify } from './notification';
+import { updateStatusBar } from './statusbar';
 import * as vscode from 'vscode';
 
 export async function removeAllPeacockColorsHandler() {
-  await resetWorkspaceColorsHandler();
+  await resetLiveSharePreviousColors();
+  // Do this while the color it may be a shade of is still in the settings.
+  await removePeacockSideBarColor();
   await updatePeacockColorInUserSettings(undefined);
   await updatePeacockRemoteColorInUserSettings(undefined);
+  await resetWorkspaceColorsHandler();
   return State.extensionContext;
 }
 
@@ -52,10 +59,16 @@ export async function showDocumentationHandler() {
 }
 
 export async function resetWorkspaceColorsHandler() {
-  await resetLiveSharePreviousColors();
+  await removePeacockSideBarColor();
   await unapplyColors();
   await updatePeacockColor(undefined);
   await updatePeacockRemoteColor(undefined);
+  const userColor = getEnvironmentAwareColor();
+  if (userColor) {
+    // A color in the user settings applies again once the workspace has none.
+    await applyColor(userColor);
+  }
+  updateStatusBar();
   return State.extensionContext;
 }
 
@@ -210,18 +223,46 @@ export async function showAndCopyCurrentColorHandler() {
   return State.extensionContext;
 }
 
+const sideBarBackgroundKey = 'sideBar.background';
+
+/**
+ * Removes the side bar color if Peacock wrote it. Otherwise it is the user's own.
+ */
+async function removePeacockSideBarColor() {
+  const colorCustomizations = { ...getColorCustomizationConfigFromWorkspace() };
+  const sideBarColor = colorCustomizations[sideBarBackgroundKey]?.toLowerCase();
+  // Peacock 4.5 and older didn't remember the color, so also check the shades of the current ones.
+  // A reset clears the remote color too, which another window can have used.
+  const colors = [getPeacockColor(), getPeacockRemoteColor()].filter(isValidColorInput);
+  const peacockSideBarColors = [
+    getSideBarColorMemento(),
+    ...colors
+      .flatMap(color => [1, 2, 3].map(factor => getSideBarDarkenedColor(color, factor)))
+      // Every dark color has this shade, so it says nothing about who wrote it.
+      .filter(shade => shade !== '#000000'),
+  ];
+  if (!sideBarColor || !peacockSideBarColors.includes(sideBarColor)) {
+    return;
+  }
+  delete colorCustomizations[sideBarBackgroundKey];
+  await updateWorkspaceConfiguration(colorCustomizations);
+  await saveSideBarColorMemento('');
+}
+
 export async function setSideBarDarknessLevelHandler() {
   try {
     const color = getEnvironmentAwareColor();
-    if (!color) {
-      return;
-    }
-
-    const sideBarBackgroundKey = 'sideBar.background';
     const colorCustomizations = { ...getColorCustomizationConfigFromWorkspace() };
     const existingSideBarColor = colorCustomizations[sideBarBackgroundKey];
 
-    const options = getSideBarDarknessOptions(existingSideBarColor);
+    if (!color && !existingSideBarColor) {
+      return;
+    }
+
+    // Without a Peacock color there is nothing to darken, but the color can still be removed.
+    const options = getSideBarDarknessOptions(existingSideBarColor).filter(
+      option => color || option.factor === 0,
+    );
 
     const selection = await vscode.window.showQuickPick(
       options.map(o => o.label),
@@ -250,6 +291,7 @@ export async function setSideBarDarknessLevelHandler() {
 
     colorCustomizations[sideBarBackgroundKey] = newColor;
     await updateWorkspaceConfiguration(colorCustomizations);
+    await saveSideBarColorMemento(newColor);
     notify(`SideBar background set to ${selection} (${newColor})`, true);
   } catch (err) {
     notify(`Failed to set SideBar darkness: ${err}`, true);

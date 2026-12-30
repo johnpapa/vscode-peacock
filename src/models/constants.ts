@@ -29,6 +29,7 @@ export const peacockMementos = {
   surpriseMeFavoritesOrderKey: `${extensionShortName}.surpriseMeFavoritesOrderKey`,
   surpriseMeStartupSelections: `${extensionShortName}.surpriseMeStartupSelections`,
   appliedColor: `${extensionShortName}.appliedColor`,
+  sideBarColor: `${extensionShortName}.sideBarColor`,
   colorCustomizationsBackupDone: `${extensionShortName}.colorCustomizationsBackupDone`,
 };
 

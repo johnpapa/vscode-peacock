@@ -136,9 +136,7 @@ export async function saveColorCustomizationsBackupDoneMemento(done = true): Pro
   fallbackWorkspaceMementos.set(name, done);
 }
 
-// The color Peacock last wrote to this workspace. It tells Peacock's colors from the user's own.
-export function getAppliedColorMemento(): string {
-  const name = peacockMementos.appliedColor;
+function getWorkspaceColorMemento(name: string): string {
   const workspaceState = State.extensionContext?.workspaceState;
   if (workspaceState) {
     return workspaceState.get<string>(name, '');
@@ -146,8 +144,7 @@ export function getAppliedColorMemento(): string {
   return fallbackWorkspaceMementos.get(name) ?? '';
 }
 
-export async function saveAppliedColorMemento(color: string): Promise<void> {
-  const name = peacockMementos.appliedColor;
+async function saveWorkspaceColorMemento(name: string, color: string): Promise<void> {
   const workspaceState = State.extensionContext?.workspaceState;
   if (workspaceState) {
     await workspaceState.update(name, color);
@@ -155,6 +152,16 @@ export async function saveAppliedColorMemento(color: string): Promise<void> {
   }
   fallbackWorkspaceMementos.set(name, color);
 }
+
+// The color Peacock last wrote to this workspace. It tells Peacock's colors from the user's own.
+export const getAppliedColorMemento = () => getWorkspaceColorMemento(peacockMementos.appliedColor);
+export const saveAppliedColorMemento = (color: string) =>
+  saveWorkspaceColorMemento(peacockMementos.appliedColor, color);
+
+// The side bar color Peacock last wrote to this workspace.
+export const getSideBarColorMemento = () => getWorkspaceColorMemento(peacockMementos.sideBarColor);
+export const saveSideBarColorMemento = (color: string) =>
+  saveWorkspaceColorMemento(peacockMementos.sideBarColor, color);
 
 export function getMementos() {
   const mementos: IMementoLog[] = [];
