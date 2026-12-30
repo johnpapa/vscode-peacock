@@ -40,7 +40,7 @@ vscode-peacock/
 ├── .github/
 │   ├── workflows/docs.yml      — Docs deploy + Playwright e2e tests
 │   ├── ISSUE_TEMPLATE/         — Bug report and feature request templates
-│   └── pull_request_template.md — PR template (GitHub fills it into every new PR)
+│   └── pull_request_template.md — PR template (GitHub fills it in on the web form only)
 ├── webpack.config.js           — Webpack bundler config (Node + Web targets)
 ├── tsconfig.json               — TypeScript configuration
 ├── playwright.config.ts        — Playwright e2e test config
@@ -112,7 +112,34 @@ npm run package:check           # Package the VSIX and verify contents/size (see
 - **Publish** (`publish.yml`): Run by the maintainer only. Packages the extension, waits for approval, then publishes it to the Marketplace and adds the git tag and GitHub release. A PR that changes the workflow runs the packaging part only.
 - **Docs + E2E** (`docs.yml`): Triggered on push to `main` and PRs when `docs/`, `e2e/`, `playwright.config.ts`, or the workflow itself changes. Runs Playwright e2e tests, then deploys `docs/` to GitHub Pages.
 
+## Reviewing Issues and Pull Requests
+
+Decide whether something is worth doing before you judge how well it is done. A well-built PR can still be a decline.
+
+**1. Is there enough information?**
+
+- **Bug:** Peacock and VS Code versions, operating system, whether Modern UI is on, steps, and expected and actual results. Add a settings snippet if it helps.
+- **Feature:** the problem and not only the solution, who has it, and one concrete example of the expected behavior.
+- **PR:** what it solves (a linked issue or a clear reason), how to test it, and the platforms it was tried on.
+- **Anything visual:** ask for before and after pictures. They help a lot, but they are optional.
+- Look for the answer in the text, code, and docs first. If something still blocks a verdict, ask at most three specific questions, and never ask for something already given.
+
+**2. Is it worth doing?**
+
+- **Real:** for a bug, confirm that it happens and needs fixing before you look at the PR.
+- **Fit:** it helps people tell their VS Code windows apart by color, subtly. A regression or a readability bug in current behavior fits by default.
+- **Need:** a real problem, with reactions, duplicates, or separate people asking.
+- **Not already possible:** no existing setting or doc covers it.
+- **Feasible:** the VS Code API allows it.
+- **Cost:** new settings, upkeep, speed, and disruption to current users. Being opt-in and off by default lowers the cost, but doesn't create value on its own.
+
+**3. Is the PR right?** The code is correct, every affected scenario has a test, all tests have run and pass, and the changelog, README, and docs are updated.
+
+**Opening a PR as an agent:** GitHub fills in `.github/pull_request_template.md` only on the web form. If you open a PR through the API or a command line tool, include the template's sections yourself.
+
 ## Merging Pull Requests
+
+**Who merges:** an agent may merge a Dependabot patch or minor update when every check passes and it changes only package files. The maintainer merges everything else: major updates, contributor PRs, CI changes, and PRs an agent opened. For a major update, give a recommendation.
 
 **Every PR merge updates `docs/changelog/README.md` — no exceptions.** This applies to every PR, not just feature/fix PRs: Dependabot bumps, chores, CI/infra tweaks, and docs-only changes all get an entry under the `## Unreleased` section, not just user-facing changes. An empty `## Unreleased` section at release time is a signal something was merged without a changelog entry.
 
@@ -142,7 +169,7 @@ Check the latest **push-triggered** run of `ci.yml` on `main` — not just the l
 1. **Check for blocking open work** — any in-flight PRs or issues the release should wait for (e.g., an in-progress dependency-modernization chain). Don't release out from under unfinished work.
 2. **Finalize `docs/changelog/README.md`** — rename the `## Unreleased` section to `## X.Y.Z (YYYY-MM-DD)`, add a fresh empty `## Unreleased` heading above it for whatever comes next. Every entry should link the issue/PR it closes, and separate entries by category (Features / Fixes / Docs / Infrastructure). Pick the version bump per semver: a new user-facing feature → minor; fixes/infra only → patch; a removed/renamed command, setting, or default → major. **Use the actual date it will be published, not the date drafting started** — if the release PR sits open for a day or two (e.g., waiting on other work to land first), update the date before merging, not after.
 3. **Bump `package.json`'s `version`** — use `npm version X.Y.Z --no-git-tag-version` (updates `package.json` and `package-lock.json` together, no git tag yet). Version lives solely in `package.json` — there's no other file to sync at this step.
-4. **Open a PR with the changelog + version bump, verify CI is green, merge it to `main`.**
+4. **Open a PR with the changelog + version bump, verify CI is green, and ask the maintainer to merge it to `main`.**
 5. **Before publishing, do one final full read-through of everything landing in this release** — the entire changelog section top to bottom, plus any README/docs changes — checked against what actually merged this cycle. Do this as a single comprehensive pass, not by fixing issues one at a time only as the maintainer happens to spot them; if a mid-cycle PR added an entry after the changelog was first drafted (e.g., a fix that landed while the release PR was still open), confirm it got folded in before publishing, not left as a dangling `## Unreleased` entry.
 6. **Don't create the git tag.** The Publish workflow adds `vX.Y.Z` to the commit it published, once the Marketplace accepts it.
 7. **Don't create the GitHub Release.** The Publish workflow creates it too, using the changelog section as the release notes. It stops before publishing if the version has no changelog section.
