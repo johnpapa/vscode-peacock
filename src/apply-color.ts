@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import { ColorSettings, extensionShortName, ISettingsIndexer } from './models';
 import {
   getColorCustomizationConfigFromWorkspace,
+  getEnvironmentAwareColor,
   prepareColors,
   updateWorkspaceConfiguration,
   updatePeacockColor,
@@ -13,6 +14,7 @@ import {
   markWorkspaceColoredByPeacock,
 } from './configuration';
 import { Logger } from './logging';
+import { saveAppliedColorMemento } from './mementos';
 import { updateStatusBar } from './statusbar';
 import {
   isValidColorInput,
@@ -42,6 +44,43 @@ export async function unapplyColors() {
   const excludedSettings = getExcludedSettings();
   const colorCustomizationsWithPeacock = deletePeacocksColorCustomizations(excludedSettings);
   await updateWorkspaceConfiguration(colorCustomizationsWithPeacock);
+  await saveAppliedColorMemento('');
+  updateStatusBar();
+}
+
+/**
+ * Returns the user's own values for the colors Peacock manages. There are none while the
+ * workspace shows a Peacock color, because Peacock wrote those values itself.
+ */
+export function getOwnColors(): ISettingsIndexer {
+  if (isValidColorInput(getEnvironmentAwareColor()) || hasColorsWrittenByPeacock()) {
+    return {};
+  }
+  const colors = getColorCustomizationConfigFromWorkspace();
+  return Object.fromEntries(
+    Object.values(ColorSettings)
+      .filter(setting => setting in colors)
+      .map(setting => [setting, colors[setting]]),
+  );
+}
+
+/**
+ * Replaces a temporary color, such as a preview, with the given Peacock color, or with the
+ * user's own colors if there is none. Colors that Peacock doesn't manage stay as they are.
+ */
+export async function restoreWorkspaceColors(
+  ownColors: ISettingsIndexer,
+  color = getEnvironmentAwareColor(),
+) {
+  if (isValidColorInput(color)) {
+    await applyColor(color);
+    return;
+  }
+  await updateWorkspaceConfiguration({
+    ...ownColors,
+    ...deletePeacocksColorCustomizations(getExcludedSettings()),
+  });
+  await saveAppliedColorMemento('');
   updateStatusBar();
 }
 
