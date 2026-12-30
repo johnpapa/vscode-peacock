@@ -1,30 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import {
-  resolveFavoriteSelectionAction,
-  canSaveFavoriteColor,
-  getSideBarDarknessOptions,
-} from '../../commands-helpers';
-
-const isValidHexColor = (value: string) => /^#([a-fA-F0-9]{3}|[a-fA-F0-9]{6})$/.test(value);
+import { canSaveFavoriteColor, getSideBarDarknessOptions } from '../../commands-helpers';
 
 describe('Commands helpers', () => {
-  describe('resolveFavoriteSelectionAction', () => {
-    it('applies selected favorite color when valid', () => {
-      const result = resolveFavoriteSelectionAction('#007fff', '#21f3aa', isValidHexColor);
-      expect(result).toEqual({ action: 'apply', color: '#007fff' });
-    });
-
-    it('re-applies starting color when favorite is invalid but starting exists', () => {
-      const result = resolveFavoriteSelectionAction('', '#21f3aa', isValidHexColor);
-      expect(result).toEqual({ action: 'apply', color: '#21f3aa' });
-    });
-
-    it('unapplies when no valid favorite and no starting color', () => {
-      const result = resolveFavoriteSelectionAction('', '', isValidHexColor);
-      expect(result).toEqual({ action: 'unapply' });
-    });
-  });
-
   describe('canSaveFavoriteColor', () => {
     it('returns true when color and name exist', () => {
       expect(canSaveFavoriteColor('#007fff', 'Azure Blue')).toBe(true);

@@ -14,6 +14,8 @@ All notable changes to the code will be documented in this file.
 - Fixed the Live Share color going away when a Peacock setting changed during a session, and staying on after a session that Live Share reported twice ([#837](https://github.com/johnpapa/vscode-peacock/pull/837))
 - Fixed the previewed color staying on when a Live Share color command was canceled during a session, and the error the command could show after one ([#837](https://github.com/johnpapa/vscode-peacock/pull/837))
 - Fixed a settings change sometimes bringing back a Peacock color that was just reset ([#837](https://github.com/johnpapa/vscode-peacock/pull/837))
+- Fixed remote windows losing their color after a settings change when `peacock.color` is set and `peacock.remoteColor` isn't ([#838](https://github.com/johnpapa/vscode-peacock/pull/838)). The status bar, Darken, Lighten and the other commands now use `peacock.color` there too
+- Fixed pressing Esc in Change to a Favorite Color saving the color from the user settings in the workspace settings, and removing your own colors when no Peacock color is set ([#838](https://github.com/johnpapa/vscode-peacock/pull/838))
 
 ### Docs
 
