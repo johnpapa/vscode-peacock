@@ -18,7 +18,6 @@ import {
   IElementColors,
   ForegroundColors,
   defaultAmountToDarkenLighten,
-  ColorSource,
 } from '../models';
 import {
   getAdjustedColorHex,
@@ -151,27 +150,6 @@ export function getDarkForegroundColor() {
 export function getEnvironmentAwareColor() {
   const color = vscode.env.remoteName ? getPeacockRemoteColor() : getPeacockColor();
   return color;
-}
-
-export function inspectColor() {
-  const setting = vscode.env.remoteName ? StandardSettings.RemoteColor : StandardSettings.Color;
-  const section = `${Sections.peacockSection}.${setting}`;
-  const config = workspace.getConfiguration().inspect(section);
-
-  let colorSource = ColorSource.None;
-  if (!config) {
-    return { colorSource };
-  }
-
-  if (config.workspaceValue) {
-    colorSource = ColorSource.WorkspaceValue;
-  } else if (config.globalValue) {
-    colorSource = ColorSource.GlobalValue;
-  } else if (config.defaultValue) {
-    colorSource = ColorSource.DefaultValue;
-  }
-
-  return { colorSource, ...config };
 }
 
 export function getPeacockColor() {

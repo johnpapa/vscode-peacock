@@ -136,10 +136,3 @@ export enum ReadabilityRatios {
   UserInterface = 3,
   Text = 4.5,
 }
-
-export enum ColorSource {
-  WorkspaceValue = 'workspaceValue',
-  GlobalValue = 'globalValue',
-  DefaultValue = 'defaultValue',
-  None = 'none',
-}

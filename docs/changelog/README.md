@@ -9,6 +9,11 @@ All notable changes to the code will be documented in this file.
 - Fixed Peacock removing your own title bar, status bar and activity bar colors when no Peacock color is set ([#836](https://github.com/johnpapa/vscode-peacock/pull/836)). This happened when a workspace opened and when a Peacock setting changed
 - Fixed Peacock skipping the backup of your own colors when `peacock.color` was added to the workspace settings by hand ([#836](https://github.com/johnpapa/vscode-peacock/pull/836))
 - Fixed Peacock ignoring settings changes until the window reloads after it couldn't write to the settings at startup ([#836](https://github.com/johnpapa/vscode-peacock/pull/836))
+- Fixed the Live Share color commands removing your own colors when no session was running ([#837](https://github.com/johnpapa/vscode-peacock/pull/837)). They now put the workspace back as it was after the preview
+- Fixed the end of a Live Share session undoing changes you made during it ([#837](https://github.com/johnpapa/vscode-peacock/pull/837)). Peacock now goes back to the current Peacock color, or to your own colors if there is none, and leaves other colors alone
+- Fixed the Live Share color going away when a Peacock setting changed during a session, and staying on after a session that Live Share reported twice ([#837](https://github.com/johnpapa/vscode-peacock/pull/837))
+- Fixed the previewed color staying on when a Live Share color command was canceled during a session, and the error the command could show after one ([#837](https://github.com/johnpapa/vscode-peacock/pull/837))
+- Fixed a settings change sometimes bringing back a Peacock color that was just reset ([#837](https://github.com/johnpapa/vscode-peacock/pull/837))
 
 ### Docs
 

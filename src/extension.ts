@@ -7,7 +7,6 @@ import {
   StandardSettings,
   extensionShortName,
   getExtensionVersion,
-  ColorSource,
 } from './models';
 import {
   resetWorkspaceColorsHandler,
@@ -31,7 +30,6 @@ import {
   getSurpriseMeOnStartup,
   writeRecommendedFavoriteColors,
   getEnvironmentAwareColor,
-  inspectColor,
   getCurrentColorBeforeAdjustments,
   getFavoriteColors,
   areFavoriteColorsReadable,
@@ -40,7 +38,7 @@ import {
 import { applyColor, applyColorFromSettings, updateColorSetting } from './apply-color';
 import { isValidColorInput } from './color-library';
 import { Logger } from './logging';
-import { addLiveShareIntegration } from './live-share';
+import { addLiveShareIntegration, getShownColor } from './live-share';
 import { addRemoteIntegration } from './remote';
 import {
   saveFavoritesVersionGlobalMemento,
@@ -113,9 +111,17 @@ function addSubscriptions() {
   State.extensionContext.subscriptions.push(workspace.onDidChangeConfiguration(applyPeacock()));
 }
 
+export function getColorForSettingsChange(e: vscode.ConfigurationChangeEvent) {
+  const colorChanged = [StandardSettings.Color, StandardSettings.RemoteColor].some(setting =>
+    e.affectsConfiguration(`${extensionShortName}.${setting}`),
+  );
+  // Keep a Live Share color when another setting changes during a session.
+  return colorChanged ? getEnvironmentAwareColor() : getShownColor();
+}
+
 function applyPeacock(): (e: vscode.ConfigurationChangeEvent) => any {
   return async e => {
-    const color = getEnvironmentAwareColor();
+    const color = getColorForSettingsChange(e);
     const appliedColor = getCurrentColorBeforeAdjustments();
     if (checkIfPeacockSettingsChanged(e) && (color || appliedColor)) {
       /**
@@ -128,13 +134,6 @@ function applyPeacock(): (e: vscode.ConfigurationChangeEvent) => any {
         `${extensionShortName}: Configuration changed. Changing the color to most recently selected color: ${color}`,
       );
       await applyColorFromSettings(color);
-
-      // Only update the color in the workspace settings
-      // if there was already a workspace setting
-      const colorSource = inspectColor();
-      if (colorSource.colorSource === ColorSource.WorkspaceValue) {
-        await updateColorSetting(color);
-      }
     }
   };
 }
