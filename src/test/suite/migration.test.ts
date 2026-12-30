@@ -9,6 +9,8 @@ import {
   prepareColors,
   updateAffectedElements,
   updateExcludedSettings,
+  updateKeepForegroundColor,
+  updateLiveShareColor,
   updatePeacockColor,
   updatePeacockColorInUserSettings,
   updatePeacockRemoteColor,
@@ -20,6 +22,7 @@ import {
 } from '../../mementos';
 import { getLightenedColorHex } from '../../color-library';
 import { Commands, IPeacockSettings, peacockGreen, State, timeout } from '../../models';
+import { LiveShareSettings } from '../../live-share';
 import { addRemoteIntegration } from '../../remote';
 import { waitUntil } from './lib/wait-until';
 import { executeCommand } from './lib/constants';
@@ -295,6 +298,17 @@ suite('Migration Tests', () => {
       assert.deepStrictEqual(readWorkspace(backupSection), ownColors);
     });
 
+    test('saves own colors when peacock.color was added by hand and matches one of them', async () => {
+      await updatePeacockColor('#ff0000');
+      await waitUntil(() => !!readWorkspace(colorSection));
+      const colors = { 'titleBar.activeBackground': '#ff0000', 'statusBar.background': '#123456' };
+      await writeWorkspace(colorSection, colors);
+      await saveColorCustomizationsBackupDoneMemento(false);
+      await backupExistingColorCustomizationsIfNeeded();
+
+      assert.deepStrictEqual(readWorkspace(backupSection), colors);
+    });
+
     test('does not back up colors an older version wrote with other settings', async () => {
       await updatePeacockColor(peacockGreen);
       await waitUntil(() => !!readWorkspace(colorSection));
@@ -334,6 +348,57 @@ suite('Migration Tests', () => {
         } finally {
           await updateAffectedElements(affectedElements);
         }
+      });
+
+      test('opening the workspace keeps an own color that matches a Live Share color', async () => {
+        try {
+          await updateLiveShareColor(LiveShareSettings.VSLSShareColor, '#ff0000');
+          const colors = { 'titleBar.activeBackground': '#ff0000' };
+          await writeWorkspace(colorSection, colors);
+          await addRemoteIntegration(State.extensionContext);
+
+          assert.deepStrictEqual(readWorkspace(colorSection), colors);
+        } finally {
+          await updateLiveShareColor(LiveShareSettings.VSLSShareColor, undefined);
+        }
+      });
+
+      suite('and Peacock colors only the title bar', () => {
+        const affectedElements = getAffectedElements();
+
+        setup(async () => {
+          await updateAffectedElements({
+            ...Object.fromEntries(Object.keys(affectedElements).map(key => [key, false])),
+            titleBar: true,
+          } as any);
+        });
+
+        teardown(async () => {
+          await updateExcludedSettings([]);
+          await updateKeepForegroundColor(false);
+          await updateAffectedElements(affectedElements);
+        });
+
+        test('opening the workspace keeps an own title bar color', async () => {
+          await updateKeepForegroundColor(true);
+          const colors = { 'titleBar.activeBackground': '#ff0000' };
+          await writeWorkspace(colorSection, colors);
+          await addRemoteIntegration(State.extensionContext);
+
+          assert.deepStrictEqual(readWorkspace(colorSection), colors);
+        });
+
+        test('opening the workspace removes the text colors when the backgrounds are excluded', async () => {
+          await updateExcludedSettings([
+            'titleBar.activeBackground',
+            'titleBar.inactiveBackground',
+          ]);
+          await applyColor(peacockGreen);
+          assert.ok(readWorkspace(colorSection));
+          await addRemoteIntegration(State.extensionContext);
+
+          assert.strictEqual(readWorkspace(colorSection), undefined);
+        });
       });
 
       test('opening the workspace removes the color Peacock last wrote', async () => {

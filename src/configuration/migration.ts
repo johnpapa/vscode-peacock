@@ -130,18 +130,19 @@ export function hasColorsWrittenByPeacock(): boolean {
   const colors = getColorCustomizationConfigFromWorkspace();
   const colorsAtRisk = getColorsPeacockWouldReplace(colors);
   const appliedColor = getAppliedColorMemento();
-  if (!appliedColor && isPeacockSet(getCurrentColorBeforeAdjustments(), colors, colorsAtRisk)) {
-    // An older version of Peacock colored this workspace and didn't save which color it used.
+  if (hasShadeOf(appliedColor, colors, colorsAtRisk)) {
     return true;
   }
+  // Without a record, the colors have to be a whole set that Peacock writes.
   return [
-    appliedColor,
+    // The color in the workspace: an older version didn't save which color it used.
+    appliedColor || getCurrentColorBeforeAdjustments(),
     // Written in another window, such as a remote one, which leaves no mark in this one.
     getPeacockColor(),
     getPeacockRemoteColor(),
     getLiveShareColor(LiveShareSettings.VSLSShareColor),
     getLiveShareColor(LiveShareSettings.VSLSJoinColor),
-  ].some(color => hasShadeOf(color, colors, colorsAtRisk));
+  ].some(color => isPeacockSet(color, colors, colorsAtRisk));
 }
 
 /**
@@ -170,18 +171,29 @@ function isPeacockSet(color: string, colors: ISettingsIndexer, keys: string[]) {
   }
   const peacockColors = prepareColors(getBackgroundColorHex(color));
   return (
+    keys.length > 1 &&
     keys.length * 2 >= Object.keys(peacockColors).length &&
     keys.every(key => String(colors[key]).toLowerCase() === peacockColors[key]?.toLowerCase())
   );
 }
 
+const mainBackgrounds: string[] = [
+  ColorSettings.titleBar_activeBackground,
+  ColorSettings.activityBar_background,
+  ColorSettings.statusBar_background,
+];
+
 function isColoredByPeacock(colors: ISettingsIndexer, colorsAtRisk: string[]) {
   const config = vscode.workspace.getConfiguration(extensionShortName);
   // A color in the workspace settings can also be set by hand, next to the user's own colors.
+  // Older versions and other settings write a different set, so compare only the main ones.
+  const mainColors = mainBackgrounds.filter(key => colorsAtRisk.includes(key));
   if (
-    ['color', 'remoteColor'].some(setting =>
-      hasShadeOf(config.inspect<string>(setting)?.workspaceValue, colors, colorsAtRisk),
-    )
+    mainColors.length > 0 &&
+    ['color', 'remoteColor'].some(setting => {
+      const color = config.inspect<string>(setting)?.workspaceValue;
+      return mainColors.every(key => hasShadeOf(color, colors, [key]));
+    })
   ) {
     return true;
   }
