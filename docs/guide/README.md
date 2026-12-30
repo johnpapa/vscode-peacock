@@ -78,16 +78,16 @@ Commands can be found in the command palette. Look for commands beginning with "
 | peacock.favoriteColors              | array of objects for color names and hex values                                                                                                                                                                       |
 | peacock.keepForegroundColor         | Specifies whether Peacock should change affect colors                                                                                                                                                                 |
 | peacock.surpriseMeOnStartup         | Specifies whether Peacock apply a random color on startup                                                                                                                                                             |
-| peacock.darkForeground              | override for the dark foreground                                                                                                                                                                                      |
-| peacock.lightForeground             | override for the light foreground                                                                                                                                                                                     |
+| peacock.darkForegroundColor         | override for the dark foreground                                                                                                                                                                                      |
+| peacock.lightForegroundColor        | override for the light foreground                                                                                                                                                                                     |
 | peacock.darkenLightenPercentage     | the percentage to darken or lighten the color                                                                                                                                                                         |
 | peacock.surpriseMeFromFavoritesOnly | Specifies whether Peacock should choose a random color from the favorites list or a purely random color                                                                                                               |
 | peacock.surpriseMeInFavoritesOrder  | When true, and startup surprise uses favorites, Peacock cycles through favorites in list order instead of random                                                                                                      |
 | peacock.showColorInStatusBar        | Show the Peacock color in the status bar                                                                                                                                                                              |
 | peacock.remoteColor                 | The Peacock color that will be applied to remote workspaces                                                                                                                                                           |
 | peacock.color                       | The Peacock color that will be applied to workspaces                                                                                                                                                                  |
-| peacock.vslsShareColor              | Peacock color for Live Share Color when acting as a Guest                                                                                                                                                             |
-| peacock.vslsJoinColor               | Peacock color for Live Share color when acting as the Host                                                                                                                                                            |
+| peacock.vslsShareColor              | Peacock color for Live Share when you share as the host                                                                                                                                                               |
+| peacock.vslsJoinColor               | Peacock color for Live Share when you join as a guest                                                                                                                                                                 |
 | peacock.squigglyBeGone              | Easter Egg feature for FUN. Hides all error, warning, and info underlines. This setting has NO effect on your code.                                                                                                   |
 
 ### Favorite Colors
@@ -413,7 +413,7 @@ Peacock writes to VS Code's log output. You can open the output panel and select
 
 ## Changes
 
-See the [CHANGELOG](/changelog) latest changes.
+See the [CHANGELOG](/changelog/) latest changes.
 
 ## FAQ
 
@@ -468,7 +468,7 @@ Peacock currently publishes stable releases only (no separate pre-release channe
 
 To verify the latest released version:
 
-- Check the [Peacock changelog](/changelog) for the newest published notes
+- Check the [Peacock changelog](/changelog/) for the newest published notes
 - Check the [Peacock Marketplace listing](https://marketplace.visualstudio.com/items?itemName=johnpapa.vscode-peacock&wt.mc_id=vscodepeacock-github-jopapa) version
 
 If your editor still does not show the latest version, try:

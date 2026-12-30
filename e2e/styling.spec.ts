@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test.describe('CSS Styling', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/');
+    await page.goto('./');
     await page.locator('.markdown-section h1').waitFor({ timeout: 15000 });
   });
 
@@ -83,7 +83,7 @@ test.describe('CSS Styling', () => {
 
 test.describe('Code Block Styling', () => {
   test('code blocks have dark background', async ({ page }) => {
-    await page.goto('/#/guide/', { waitUntil: 'domcontentloaded' });
+    await page.goto('./#/guide/', { waitUntil: 'domcontentloaded' });
     await page.locator('.markdown-section h1').waitFor({ timeout: 15000 });
 
     const codeBlock = page.locator('.markdown-section pre').first();
