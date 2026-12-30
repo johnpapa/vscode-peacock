@@ -1,11 +1,14 @@
 import * as vscode from 'vscode';
-import { applyColor } from './apply-color';
+import { cancelColorPreview, previewColor } from './color-preview';
+import { runColorChange } from './color-change-queue';
+import { getColorHex } from './color-library';
 import {
   createColorPickerMessageHandler,
   getColorPickerHtml,
   resolveInitialColor,
   serializeMessageHandler,
   ColorPickerContrastUpdate,
+  ColorPickerInvalidUpdate,
 } from './color-picker-html';
 import { getTitleBarContrastPreview } from './color-picker-contrast';
 import { isAffectedSettingSelected, getKeepForegroundColor } from './configuration';
@@ -32,7 +35,7 @@ export const PREVIEW_APPLY_DEBOUNCE_MS = 150;
 
 /**
  * Opens the picker as a webview panel and resolves to the applied hex color,
- * or '' if the user canceled. Every color-well/hex edit immediately updates
+ * or '' if the user canceled. The color stays a preview until the caller applies or cancels it. Every color-well/hex edit immediately updates
  * the panel's own title-bar contrast preview swatch (a cheap, in-memory
  * computation), and -- debounced by PREVIEW_APPLY_DEBOUNCE_MS -- also
  * applies the color to the actual workbench, so the user can see their
@@ -43,7 +46,23 @@ export const PREVIEW_APPLY_DEBOUNCE_MS = 150;
  * pending write and reverts to whatever was active before the picker
  * opened.
  */
-export async function promptForCustomColorViaColorPicker(startingColor: string): Promise<string> {
+export function promptForCustomColorViaColorPicker(startingColor: string): Promise<string> {
+  // Two open pickers would each go back to their own starting color, so keep only the newest.
+  return closeOpenPicker
+    ? closeOpenPicker().then(() => promptForCustomColorViaColorPicker(startingColor))
+    : openColorPicker(startingColor);
+}
+
+let closeOpenPicker: (() => Promise<void>) | undefined;
+
+/**
+ * Cancels the picker that is open, if any, and waits until its preview is gone.
+ */
+export async function closeColorPicker() {
+  await closeOpenPicker?.();
+}
+
+function openColorPicker(startingColor: string): Promise<string> {
   return new Promise<string>(resolve => {
     const panel = vscode.window.createWebviewPanel(
       'peacockCustomColorPicker',
@@ -65,21 +84,8 @@ export async function promptForCustomColorViaColorPicker(startingColor: string):
     let settled = false;
     let disposed = false;
 
-    // applyColor() is a read-modify-write of workbench.colorCustomizations,
-    // so two overlapping calls can let an earlier color's write land after
-    // a later one's (see serializeMessageHandler's doc comment). Debouncing
-    // moves the preview's write out of the message queue and onto a timer,
-    // which means the queue alone no longer orders it against Apply/Cancel:
-    // a debounced write that fired ~150ms after the last drag event can
-    // still be in flight when the user clicks Apply or Cancel, and would
-    // otherwise race -- and potentially clobber -- that final write. Routing
-    // *every* applyColor() call (debounced preview, Apply, Cancel/close)
-    // through this one serializer restores the ordering guarantee: the last
-    // one requested is always the last one written (#776 follow-up).
-    const applyColorSerialized = serializeMessageHandler<string>(async color => {
-      await applyColor(color);
-    });
-
+    // The debounced preview runs on a timer, outside the message queue below. Every write goes
+    // through runColorChange(), so the last color asked for is always the last one written.
     const debouncedApplyPreview = debounce((color: string) => {
       if (settled) {
         // A still-in-flight debounce timer from just before Apply/Cancel/
@@ -91,7 +97,7 @@ export async function promptForCustomColorViaColorPicker(startingColor: string):
       // Nothing awaits this timer callback, so an unexpected applyColor()
       // failure here would surface as an unhandled rejection rather than a
       // caught error -- log it instead.
-      void applyColorSerialized(color).catch(error =>
+      void runColorChange(() => previewColor(color)).catch(error =>
         Logger.info(`${extensionShortName}: failed to apply previewed color ${color}: ${error}`),
       );
     }, PREVIEW_APPLY_DEBOUNCE_MS);
@@ -101,9 +107,28 @@ export async function promptForCustomColorViaColorPicker(startingColor: string):
         return;
       }
       settled = true;
+      closeOpenPicker = undefined;
       debouncedApplyPreview.cancel();
       resolve(result);
       panel.dispose();
+    };
+
+    // Shows the error, because closing without a word looks like the color was changed.
+    const tryToChangeColors = async (change: () => Promise<unknown>) => {
+      try {
+        await runColorChange(change);
+        return true;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        Logger.info(`${extensionShortName}: the color picker failed: ${message}`);
+        void vscode.window.showErrorMessage(message);
+        return false;
+      }
+    };
+
+    const goBack = async () => {
+      await tryToChangeColors(cancelColorPreview);
+      finish('');
     };
 
     // Posting to a disposed webview throws ("Webview is disposed"). A
@@ -111,7 +136,7 @@ export async function promptForCustomColorViaColorPicker(startingColor: string):
     // still be running its handler after onDidDispose has already fired,
     // so every post to the webview needs this guard, not just the initial
     // one (#708 follow-up).
-    const safePostMessage = (message: ColorPickerContrastUpdate | { type: 'invalid' }) => {
+    const safePostMessage = (message: ColorPickerContrastUpdate | ColorPickerInvalidUpdate) => {
       if (disposed) {
         return;
       }
@@ -136,6 +161,8 @@ export async function promptForCustomColorViaColorPicker(startingColor: string):
       });
       const message: ColorPickerContrastUpdate = {
         type: 'contrast',
+        color,
+        hex: getColorHex(color),
         backgroundHex: preview.backgroundHex,
         foregroundHex: preview.foregroundHex,
         ratio: preview.ratio,
@@ -169,40 +196,34 @@ export async function promptForCustomColorViaColorPicker(startingColor: string):
         debouncedApplyPreview(color);
       },
       onApply: async color => {
-        // Apply is the user's explicit "commit" action: cancel any
-        // pending debounced write and apply the final color immediately,
-        // rather than waiting out PREVIEW_APPLY_DEBOUNCE_MS. Going through
-        // applyColorSerialized (not applyColor directly) means a debounced
-        // preview whose timer already fired, and whose write is still in
-        // flight, completes first -- so this final write always lands last.
+        if (settled) {
+          return;
+        }
+        // Don't wait for the preview timer: this color replaces it.
         debouncedApplyPreview.cancel();
-        await applyColorSerialized(color);
-        finish(color);
+        if (await tryToChangeColors(() => previewColor(color))) {
+          finish(color);
+        } else {
+          await goBack();
+        }
       },
       onCancel: async () => {
+        // Cancel can arrive right after Apply. The applied color stays.
+        if (settled) {
+          return;
+        }
         debouncedApplyPreview.cancel();
-        // Always call applyColor(), even when startingColor is '' (no color
-        // was set before the picker opened): applyColor('') unapplies any
-        // colors via its own isValidColorInput() check (see apply-color.ts),
-        // which is exactly the revert this needs. Gating this call on
-        // `startingColor` being truthy would skip that unapply and leave a
-        // debounced preview that already landed permanently applied (#776
-        // follow-up). Serialized for the same reason as onApply: an
-        // already-in-flight debounced preview must not land *after* this
-        // revert and leave the canceled color applied.
-        await applyColorSerialized(startingColor);
-        finish('');
+        await goBack();
       },
-      onInvalid: () => safePostMessage({ type: 'invalid' }),
+      onInvalid: color => safePostMessage({ type: 'invalid', color }),
     });
 
     // See serializeMessageHandler's doc comment: without this, rapid
     // preview messages from dragging the color well or the EyeDropper can
-    // race and post contrast updates out of order. The applyColor() writes
-    // those messages trigger are ordered separately, by
-    // applyColorSerialized above, since debouncing moves them off this
-    // queue and onto a timer.
+    // race and post contrast updates out of order. The color writes are
+    // ordered separately, by runColorChange().
     const handleMessage = serializeMessageHandler(rawHandleMessage);
+    closeOpenPicker = () => handleMessage({ type: 'cancel' });
 
     panel.webview.onDidReceiveMessage(handleMessage);
 

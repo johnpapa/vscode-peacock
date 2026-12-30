@@ -24,6 +24,12 @@ All notable changes to the code will be documented in this file.
 - Fixed the starter favorites coming back after you emptied the list ([#840](https://github.com/johnpapa/vscode-peacock/pull/840))
 - Fixed favorites with `->` in the name not working, and removing the colors when highlighted ([#840](https://github.com/johnpapa/vscode-peacock/pull/840))
 - Fixed quick color changes undoing each other, such as pressing Darken twice ([#840](https://github.com/johnpapa/vscode-peacock/pull/840)). Peacock now makes one color change at a time
+- Fixed the custom color picker rejecting formats the guide lists, such as `ff0000`, `#8b2c` and `rgb 255 0 0` ([#841](https://github.com/johnpapa/vscode-peacock/pull/841)). The color well now follows typed color names too
+- Fixed Apply staying off in the custom color picker after typing a color name quickly ([#841](https://github.com/johnpapa/vscode-peacock/pull/841))
+- Fixed the custom color picker doing nothing when the settings can't be written ([#841](https://github.com/johnpapa/vscode-peacock/pull/841)). It now shows the error and closes
+- Fixed the custom color picker bringing an old color back when two were open, or when you pressed Esc right after Apply ([#841](https://github.com/johnpapa/vscode-peacock/pull/841)). Opening a second picker now closes the first
+- Fixed canceling the custom color picker removing your own colors when no Peacock color is set ([#841](https://github.com/johnpapa/vscode-peacock/pull/841))
+- Fixed canceling a color preview bringing an old color back after a reset or the end of a Live Share session ([#841](https://github.com/johnpapa/vscode-peacock/pull/841))
 
 ### Docs
 

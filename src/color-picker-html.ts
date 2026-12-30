@@ -42,6 +42,10 @@ export type ColorPickerMessage =
  */
 export interface ColorPickerContrastUpdate {
   type: 'contrast';
+  /** The value this is about, as the webview sent it, so late replies can be ignored. */
+  color: string;
+  /** The same color as hex, for the color well. */
+  hex: string;
   backgroundHex: string;
   foregroundHex: string;
   ratio: number;
@@ -50,18 +54,20 @@ export interface ColorPickerContrastUpdate {
   foregroundApplied: boolean;
 }
 
+export interface ColorPickerInvalidUpdate {
+  type: 'invalid';
+  /** The value that isn't a color, as the webview sent it. */
+  color: string;
+}
+
 export interface ColorPickerCallbacks {
   onPreview: (color: string) => void | Promise<void>;
   onApply: (color: string) => void | Promise<void>;
   onCancel: () => void | Promise<void>;
   /**
    * Called instead of onPreview/onApply when a 'preview' or 'apply'
-   * message's color fails isValidColorInput() even though the webview's
-   * own client-side looksLikeColor() heuristic accepted it -- e.g. a typo
-   * like "purpel" matches the client's "any run of letters" named-color
-   * check, or a malformed rgb()/hsl() call. Without this, Apply stayed
-   * enabled and clicking it silently did nothing: the host quietly
-   * dropped the message with no feedback (#708 follow-up).
+   * message's color fails isValidColorInput(). The webview doesn't check
+   * colors itself, so this is how it knows to turn Apply off.
    */
   onInvalid?: (color: string) => void;
 }
@@ -94,11 +100,8 @@ export function serializeMessageHandler<T>(handler: (message: T) => void | Promi
 /**
  * Pure message-handling logic, factored out of the webview wiring (in
  * color-picker-webview.ts) so it's testable without a real vscode.Webview.
- * Invalid colors from 'preview'/'apply' never reach onPreview/onApply --
- * the webview's own hex field already guards against malformed input
- * before posting, so this is a second, authoritative check, not the
- * primary validation -- but callers are told via onInvalid rather than
- * the message being dropped with no signal at all.
+ * Invalid colors from 'preview'/'apply' never reach onPreview/onApply:
+ * callers are told via onInvalid instead.
  */
 export function createColorPickerMessageHandler(callbacks: ColorPickerCallbacks) {
   return async (message: ColorPickerMessage) => {
@@ -375,28 +378,6 @@ export function getColorPickerHtml(initialColor: string): string {
       const contrastPreview = document.getElementById('contrastPreview');
       const contrastBadge = document.getElementById('contrastBadge');
       const contrastNote = document.getElementById('contrastNote');
-      const hexPattern = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
-      // Accept the same broader set of formats Peacock's "Enter a Color"
-      // input used to (#708 follow-up -- "merge... remove enter a color and
-      // instead call it choose a custom color"): a bare hex value, a CSS
-      // named color (letters only), or an rgb/rgba/hsl/hsla/hsv/hsva
-      // function call. This is only a client-side heuristic to enable Apply
-      // and drive live preview -- isValidColorInput() on the extension host
-      // (color-picker-html.ts's createColorPickerMessageHandler) remains
-      // the real, authoritative check before anything is ever applied.
-      const namedColorPattern = /^[a-zA-Z]+$/;
-      const functionColorPattern = /^(rgb|rgba|hsl|hsla|hsv|hsva)\\s*\\(/i;
-
-      function looksLikeColor(value) {
-        const trimmed = value.trim();
-        return (
-          trimmed.length > 0 &&
-          (hexPattern.test(trimmed) ||
-            namedColorPattern.test(trimmed) ||
-            functionColorPattern.test(trimmed))
-        );
-      }
-
       function setValidity(isValid) {
         hex.classList.toggle('invalid', !isValid);
         applyBtn.disabled = !isValid;
@@ -408,18 +389,15 @@ export function getColorPickerHtml(initialColor: string): string {
         vscodeApi.postMessage({ type: 'preview', color: well.value });
       });
 
+      // The extension decides what is a color, and replies with a 'contrast' or an
+      // 'invalid' message. A second check here would drift from the formats it accepts.
       hex.addEventListener('input', () => {
         const value = hex.value.trim();
-        const isValid = looksLikeColor(value);
-        setValidity(isValid);
-        if (isValid) {
-          // The native color well only understands hex; leave it as-is for
-          // named/rgb/hsl/hsv input rather than fighting its format.
-          if (hexPattern.test(value)) {
-            well.value = value.length === 9 ? value.slice(0, 7) : value;
-          }
-          vscodeApi.postMessage({ type: 'preview', color: value });
+        if (!value) {
+          setValidity(false);
+          return;
         }
+        vscodeApi.postMessage({ type: 'preview', color: value });
       });
 
       // Enter applies and Escape cancels no matter which control has focus
@@ -479,18 +457,19 @@ export function getColorPickerHtml(initialColor: string): string {
         if (!message) {
           return;
         }
+        if (message.type !== 'contrast' && message.type !== 'invalid') {
+          return;
+        }
+        if (message.color !== hex.value.trim()) {
+          // A late reply about a value that has changed since.
+          return;
+        }
+        setValidity(message.type === 'contrast');
         if (message.type === 'invalid') {
-          // The host's isValidColorInput() check is authoritative; this
-          // client-side heuristic only knows a value LOOKS plausible (e.g.
-          // any run of letters for a named color), not that it's real, so
-          // surface the host's rejection instead of leaving Apply enabled
-          // for a color that will never actually apply (#708 follow-up).
-          setValidity(false);
           return;
         }
-        if (message.type !== 'contrast') {
-          return;
-        }
+        // The well only understands #rrggbb.
+        well.value = message.hex.slice(0, 7);
         contrastPreview.style.backgroundColor = message.backgroundHex;
         contrastPreview.style.color = message.foregroundHex;
         contrastBadge.textContent = message.isReadable

@@ -244,35 +244,11 @@ describe('Color picker webview (#708)', () => {
       expect(html).toMatch(/message\.type !== 'contrast'/);
     });
 
-    it('accepts named colors and rgb/hsl/hsv function values in the hex/color field, not just hex (#708 follow-up: merged with Enter a Color)', () => {
-      const html = getColorPickerHtml(azureBlue);
-
-      // The field is no longer hex-only: it must not be capped at a hex
-      // string's length, and the client-side heuristic must recognize
-      // named colors ("DarkBlue") and rgb/rgba/hsl/hsla/hsv/hsva function
-      // calls as valid enough to enable Apply and preview, mirroring every
-      // format the retired Enter a Color input box used to accept.
-      expect(html).toContain('id="hexInput"');
-      expect(html).not.toMatch(/id="hexInput"[^>]*maxlength="9"/);
-      expect(html).toMatch(/namedColorPattern/);
-      expect(html).toMatch(/rgb\|rgba\|hsl\|hsla\|hsv\|hsva/);
-    });
-
     it('generates an inline <script> that is syntactically valid JavaScript (regression: escaped chars inside a nested regex literal were silently stripped by the outer TS template literal, e.g. "\\s" collapsing to "s" and "\\(" collapsing to an unescaped "(", producing an unterminated-group SyntaxError that killed every listener -- Apply/Cancel/preview/contrast -- since a parse error aborts the whole inline script)', () => {
       const html = getColorPickerHtml(azureBlue);
       const script = extractInlineScript(html);
 
       expect(() => new vm.Script(script)).not.toThrow();
-    });
-
-    it("keeps the rgb/rgba/hsl/hsla/hsv/hsva function-color regex's backslashes intact through the outer template literal", () => {
-      const html = getColorPickerHtml(azureBlue);
-
-      // Any backslash that isn't doubled (e.g. a bare "\s" or "\(") gets its
-      // backslash silently dropped by the *outer* TS template literal at
-      // compile time, since "\s"/"\(" aren't recognized string escapes --
-      // so the generated regex source must contain the doubled form.
-      expect(html).toContain('/^(rgb|rgba|hsl|hsla|hsv|hsva)\\s*\\(/i');
     });
   });
 
@@ -292,6 +268,7 @@ describe('Color picker webview (#708)', () => {
       function makeElement(isButton: boolean, initialValue = '') {
         const listeners: Record<string, Array<(event: any) => void>> = {};
         const element: any = {
+          listeners,
           value: initialValue,
           disabled: false,
           hidden: false,
@@ -363,7 +340,12 @@ describe('Color picker webview (#708)', () => {
         (windowListeners['message'] || []).forEach(fn => fn({ data }));
       };
 
-      return { elements, posted, dispatchKeydown, dispatchMessage };
+      const typeColor = (value: string) => {
+        elements.hexInput.value = value;
+        elements.hexInput.listeners['input'].forEach((fn: (event: any) => void) => fn({}));
+      };
+
+      return { elements, posted, dispatchKeydown, dispatchMessage, typeColor };
     }
 
     it('pressing Enter while the hex field is focused posts an apply message with the current value', () => {
@@ -399,6 +381,35 @@ describe('Color picker webview (#708)', () => {
       dispatchKeydown('Enter', elements.cancelBtn);
 
       expect(posted).toEqual([]);
+    });
+
+    it.each(['ff0000', '#8b2c', 'rgb 255 0 0', 'DarkBlue', 'hsl(0, 100%, 50%)', 'nope'])(
+      'asks the extension about %s instead of judging the format itself',
+      value => {
+        const { posted, typeColor } = runPickerScript(azureBlue);
+        typeColor(value);
+        expect(posted).toEqual([{ type: 'preview', color: value }]);
+      },
+    );
+
+    it('turns Apply off while the field is empty', () => {
+      const { elements, posted, typeColor } = runPickerScript(azureBlue);
+      typeColor(' ');
+      expect(elements.applyBtn.disabled).toBe(true);
+      expect(posted).toEqual([]);
+    });
+
+    it('ignores a late reply about an earlier value', () => {
+      const { elements, dispatchMessage, typeColor } = runPickerScript(azureBlue);
+      const contrast = { type: 'contrast', ratio: 5, titleBarAffected: true };
+      typeColor('re');
+      typeColor('red');
+
+      dispatchMessage({ ...contrast, color: 'red', hex: '#ff0000' });
+      dispatchMessage({ type: 'invalid', color: 're' });
+
+      expect(elements.applyBtn.disabled).toBe(false);
+      expect(elements.colorWell.value).toBe('#ff0000');
     });
 
     it('pressing Escape posts a cancel message regardless of which control has focus', () => {
@@ -473,7 +484,7 @@ describe('Color picker webview (#708)', () => {
       // one telling us this value doesn't actually work.
       elements.applyBtn.disabled = false;
 
-      dispatchMessage({ type: 'invalid' });
+      dispatchMessage({ type: 'invalid', color: azureBlue });
 
       expect(elements.applyBtn.disabled).toBe(true);
     });
@@ -498,9 +509,11 @@ describe('Color picker webview (#708)', () => {
     it('still applies a contrast update after an earlier invalid message (the two message types do not interfere)', () => {
       const { elements, dispatchMessage } = runPickerScript(azureBlue);
 
-      dispatchMessage({ type: 'invalid' });
+      dispatchMessage({ type: 'invalid', color: azureBlue });
       dispatchMessage({
         type: 'contrast',
+        color: azureBlue,
+        hex: azureBlue,
         backgroundHex: '#ffa500',
         foregroundHex: '#15202b',
         ratio: 10,
@@ -518,6 +531,8 @@ describe('Color picker webview (#708)', () => {
 
       dispatchMessage({
         type: 'contrast',
+        color: azureBlue,
+        hex: azureBlue,
         backgroundHex: '#ffa500',
         foregroundHex: '#15202b',
         ratio: 10,
@@ -534,6 +549,8 @@ describe('Color picker webview (#708)', () => {
 
       dispatchMessage({
         type: 'contrast',
+        color: azureBlue,
+        hex: azureBlue,
         backgroundHex: '#ffa500',
         foregroundHex: '#15202b',
         ratio: 10,
@@ -551,6 +568,8 @@ describe('Color picker webview (#708)', () => {
 
       dispatchMessage({
         type: 'contrast',
+        color: azureBlue,
+        hex: azureBlue,
         backgroundHex: '#ffa500',
         foregroundHex: '#15202b',
         ratio: 10,

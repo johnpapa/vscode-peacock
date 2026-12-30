@@ -16,7 +16,9 @@ import {
   getFavoriteColors,
   updateFavoriteColors,
   getEnvironmentAwareColor,
+  getColorCustomizationConfigFromWorkspace,
   getCurrentColorBeforeAdjustments,
+  updateWorkspaceConfiguration,
   updateAffectedElements,
   updateKeepForegroundColor,
 } from '../../configuration';
@@ -25,6 +27,7 @@ import {
   PREVIEW_APPLY_DEBOUNCE_MS,
 } from '../../color-picker-webview';
 import * as applyColorModule from '../../apply-color';
+import { setColorsBeforePreview } from '../../shown-color';
 
 // Only for asserting that nothing was applied: long enough for a debounce that
 // should have been canceled to have fired. To wait for a color that *should* be
@@ -40,7 +43,11 @@ suite('Custom color picker (#708)', () => {
   setup(async () => await setupTest());
   // Restore stubs even when a test fails partway through, so that one failure
   // doesn't make every later test fail with "already wrapped".
-  teardown(() => sinon.restore());
+  teardown(() => {
+    sinon.restore();
+    // Tests that open the picker directly don't apply or cancel its preview.
+    setColorsBeforePreview(undefined);
+  });
 
   suite('promptForCustomColorViaColorPicker', () => {
     test('a single preview does not apply the color immediately, but does apply it once the debounce delay settles (#776 follow-up: live preview without the drag performance hit)', async () => {
@@ -463,6 +470,75 @@ suite('Custom color picker (#708)', () => {
 
       assert.strictEqual(result, '');
       assert.strictEqual(getCurrentColorBeforeAdjustments(), startingColor);
+    });
+  });
+
+  suite('when things go wrong', () => {
+    const open = (startingColor: string) => {
+      const fake = createFakeWebviewPanel();
+      const stub = sinon.stub(vscode.window, 'createWebviewPanel').returns(fake.panel);
+      const result = promptForCustomColorViaColorPicker(startingColor);
+      return { ...fake, stub, result };
+    };
+
+    [{ type: 'apply', color: azureBlue }, { type: 'cancel' }].forEach(message => {
+      test(`${message.type} closes and shows the error when the settings can't be written`, async () => {
+        const errorStub = sinon.stub(vscode.window, 'showErrorMessage');
+        const { postToExtension, result } = open(peacockGreen);
+        await postToExtension({ type: 'preview', color: azureBlue });
+        await waitUntil(() => getCurrentColorBeforeAdjustments() === azureBlue);
+        const error = new Error('Unable to write settings');
+        sinon.stub(applyColorModule, 'applyColor').rejects(error);
+        sinon.stub(applyColorModule, 'restoreWorkspaceColors').rejects(error);
+
+        await postToExtension(message);
+
+        assert.strictEqual(await result, '');
+        assert.strictEqual(errorStub.firstCall.args[0], 'Unable to write settings');
+      });
+    });
+
+    test('Esc right after Apply does not undo the color', async () => {
+      await executeCommand(Commands.changeColorToPeacockGreen);
+      const { postToExtension, result } = open(peacockGreen);
+
+      await Promise.all([
+        postToExtension({ type: 'preview', color: azureBlue }),
+        postToExtension({ type: 'apply', color: azureBlue }),
+        postToExtension({ type: 'cancel' }),
+      ]);
+
+      assert.strictEqual(await result, azureBlue);
+      assert.strictEqual(getCurrentColorBeforeAdjustments(), azureBlue);
+    });
+
+    test("canceling brings back the user's own colors when no Peacock color is set", async () => {
+      const ownColors = { 'editor.background': '#101010', 'statusBar.background': '#123456' };
+      await updateWorkspaceConfiguration(ownColors);
+      const { postToExtension, result } = open('');
+      await postToExtension({ type: 'preview', color: azureBlue });
+      await waitUntil(() => getCurrentColorBeforeAdjustments() === azureBlue);
+
+      await postToExtension({ type: 'cancel' });
+      await result;
+
+      assert.deepStrictEqual(getColorCustomizationConfigFromWorkspace(), ownColors);
+      await updateWorkspaceConfiguration(undefined);
+    });
+
+    test('opening a second picker cancels the first one', async () => {
+      await executeCommand(Commands.changeColorToPeacockGreen);
+      const first = open(peacockGreen);
+      await first.postToExtension({ type: 'preview', color: azureBlue });
+      await waitUntil(() => getCurrentColorBeforeAdjustments() === azureBlue);
+      first.stub.restore();
+
+      const second = open(peacockGreen);
+      assert.strictEqual(await first.result, '');
+      await second.postToExtension({ type: 'apply', color: '#ffa500' });
+
+      assert.strictEqual(await second.result, '#ffa500');
+      assert.strictEqual(getCurrentColorBeforeAdjustments(), '#ffa500');
     });
   });
 

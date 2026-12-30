@@ -5,22 +5,11 @@ import * as vscode from 'vscode';
 import { runColorChange } from '../color-change-queue';
 import { applyColor, getOwnColors, restoreWorkspaceColors } from '../apply-color';
 import { registerLiveShareIntegrationCommands } from './liveshare-commands';
-import { ISettingsIndexer, State } from '../models';
-import { getAppliedColorMemento } from '../mementos';
+import { State } from '../models';
+import { getColorsBeforeSession, setColorsBeforeSession } from '../shown-color';
 import { notify } from '../notification';
 import { LiveShareSettings } from './enums';
-import { getLiveShareColor, getEnvironmentAwareColor } from '../configuration';
-
-// The colors to go back to when the session ends. Undefined when no session is active.
-let colorsBeforeSession: ISettingsIndexer | undefined;
-
-/**
- * Returns the color the window shows now. During a session that can be the Live Share
- * color, which isn't in `peacock.color`.
- */
-export function getShownColor(): string {
-  return (colorsBeforeSession && getAppliedColorMemento()) || getEnvironmentAwareColor();
-}
+import { getLiveShareColor } from '../configuration';
 
 async function setLiveShareSessionWorkspaceColors(isHost: boolean): Promise<boolean> {
   const colorSettingName = isHost
@@ -32,7 +21,10 @@ async function setLiveShareSessionWorkspaceColors(isHost: boolean): Promise<bool
     return false;
   }
 
+  // This can run more than once in a session. By then the colors are the session's.
+  const ownColors = getColorsBeforeSession() ?? getOwnColors();
   await applyColor(liveShareColorSetting);
+  setColorsBeforeSession(ownColors);
   return true;
 }
 
@@ -46,16 +38,14 @@ async function applySessionChange(session: SessionChange) {
   // If there isn't a session ID, then that
   // means the session has been ended.
   if (!session.id) {
-    const ownColors = colorsBeforeSession;
-    colorsBeforeSession = undefined;
+    const ownColors = getColorsBeforeSession();
     if (ownColors) {
       await restoreWorkspaceColors(ownColors);
+      setColorsBeforeSession(undefined);
     }
     return;
   }
 
-  // This can run more than once in a session. By then the colors are the session's.
-  colorsBeforeSession = colorsBeforeSession ?? getOwnColors();
   await setLiveShareSessionWorkspaceColors(session.role === vsls.Role.Host);
 }
 
@@ -93,7 +83,12 @@ export async function addLiveShareIntegration(context: vscode.ExtensionContext) 
     return;
   }
 
-  vslsApi!.onDidChangeSession(e => onLiveShareSessionChange(e.session));
+  vslsApi!.onDidChangeSession(e =>
+    onLiveShareSessionChange(e.session).catch(error => {
+      const message = error instanceof Error ? error.message : String(error);
+      void vscode.window.showErrorMessage(`Peacock could not change the colors: ${message}`);
+    }),
+  );
 
   // The window can already be in a session, for example after a reload.
   if (vslsApi.session.id) {
