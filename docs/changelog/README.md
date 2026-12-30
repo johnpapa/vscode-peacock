@@ -4,6 +4,10 @@ All notable changes to the code will be documented in this file.
 
 ## Unreleased
 
+### Docs
+
+- The agent guide now covers how to judge issues and pull requests, and who merges what ([#834](https://github.com/johnpapa/vscode-peacock/pull/834))
+
 ### Infrastructure
 
 - The Publish workflow now adds the git tag and the GitHub release, with notes from this changelog, once the Marketplace accepts a version ([#829](https://github.com/johnpapa/vscode-peacock/issues/829))
