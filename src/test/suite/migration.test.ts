@@ -5,16 +5,26 @@ import { backupExistingColorCustomizationsIfNeeded } from '../../configuration/m
 import { applyColor } from '../../apply-color';
 import { changeColorToPeacockGreenHandler } from '../../commands';
 import {
+  getAffectedElements,
   prepareColors,
+  updateAffectedElements,
   updateExcludedSettings,
+  updateKeepForegroundColor,
+  updateLiveShareColor,
   updatePeacockColor,
   updatePeacockColorInUserSettings,
+  updatePeacockRemoteColor,
 } from '../../configuration';
 import {
   getColorCustomizationsBackupDoneMemento,
+  saveAppliedColorMemento,
   saveColorCustomizationsBackupDoneMemento,
 } from '../../mementos';
-import { Commands, IPeacockSettings, peacockGreen } from '../../models';
+import { getLightenedColorHex } from '../../color-library';
+import { Commands, IPeacockSettings, peacockGreen, State, timeout } from '../../models';
+import { LiveShareSettings } from '../../live-share';
+import { addRemoteIntegration } from '../../remote';
+import { waitUntil } from './lib/wait-until';
 import { executeCommand } from './lib/constants';
 import { setupTest, setupTestSuite, teardownTestSuite } from './lib/setup-teardown-test-suite';
 
@@ -276,6 +286,145 @@ suite('Migration Tests', () => {
       await backupExistingColorCustomizationsIfNeeded();
 
       assert.deepStrictEqual(readWorkspace(backupSection), earlierBackup);
+    });
+
+    test('saves own colors when peacock.color was added by hand', async () => {
+      await updatePeacockColor(peacockGreen);
+      await waitUntil(() => !!readWorkspace(colorSection));
+      await writeWorkspace(colorSection, ownColors);
+      await saveColorCustomizationsBackupDoneMemento(false);
+      await backupExistingColorCustomizationsIfNeeded();
+
+      assert.deepStrictEqual(readWorkspace(backupSection), ownColors);
+    });
+
+    test('saves own colors when peacock.color was added by hand and matches one of them', async () => {
+      await updatePeacockColor('#ff0000');
+      await waitUntil(() => !!readWorkspace(colorSection));
+      const colors = { 'titleBar.activeBackground': '#ff0000', 'statusBar.background': '#123456' };
+      await writeWorkspace(colorSection, colors);
+      await saveColorCustomizationsBackupDoneMemento(false);
+      await backupExistingColorCustomizationsIfNeeded();
+
+      assert.deepStrictEqual(readWorkspace(backupSection), colors);
+    });
+
+    test('does not back up colors an older version wrote with other settings', async () => {
+      await updatePeacockColor(peacockGreen);
+      await waitUntil(() => !!readWorkspace(colorSection));
+      await writeWorkspace(colorSection, {
+        'activityBar.background': getLightenedColorHex(peacockGreen),
+        'activityBar.foreground': '#000000',
+      });
+      await saveColorCustomizationsBackupDoneMemento(false);
+      await backupExistingColorCustomizationsIfNeeded();
+
+      assert.strictEqual(readWorkspace(backupSection), undefined);
+      assert.strictEqual(getColorCustomizationsBackupDoneMemento(), true);
+    });
+
+    suite('when no Peacock color is set', () => {
+      setup(async () => {
+        // As after an earlier reset: Peacock has colored this workspace before.
+        await applyColor(peacockGreen);
+        await executeCommand(Commands.resetWorkspaceColors);
+      });
+
+      test('opening the workspace keeps own colors', async () => {
+        await writeWorkspace(colorSection, ownColors);
+        await addRemoteIntegration(State.extensionContext);
+
+        assert.deepStrictEqual(readWorkspace(colorSection), ownColors);
+        assert.strictEqual(readWorkspace(backupSection), undefined);
+      });
+
+      test('changing a Peacock setting keeps own colors', async () => {
+        await writeWorkspace(colorSection, ownColors);
+        const affectedElements = getAffectedElements();
+        try {
+          await updateAffectedElements({ ...affectedElements, statusBar: false });
+          await timeout(500);
+          assert.deepStrictEqual(readWorkspace(colorSection), ownColors);
+        } finally {
+          await updateAffectedElements(affectedElements);
+        }
+      });
+
+      test('opening the workspace keeps an own color that matches a Live Share color', async () => {
+        try {
+          await updateLiveShareColor(LiveShareSettings.VSLSShareColor, '#ff0000');
+          const colors = { 'titleBar.activeBackground': '#ff0000' };
+          await writeWorkspace(colorSection, colors);
+          await addRemoteIntegration(State.extensionContext);
+
+          assert.deepStrictEqual(readWorkspace(colorSection), colors);
+        } finally {
+          await updateLiveShareColor(LiveShareSettings.VSLSShareColor, undefined);
+        }
+      });
+
+      suite('and Peacock colors only the title bar', () => {
+        const affectedElements = getAffectedElements();
+
+        setup(async () => {
+          await updateAffectedElements({
+            ...Object.fromEntries(Object.keys(affectedElements).map(key => [key, false])),
+            titleBar: true,
+          } as any);
+        });
+
+        teardown(async () => {
+          await updateExcludedSettings([]);
+          await updateKeepForegroundColor(false);
+          await updateAffectedElements(affectedElements);
+        });
+
+        test('opening the workspace keeps an own title bar color', async () => {
+          await updateKeepForegroundColor(true);
+          const colors = { 'titleBar.activeBackground': '#ff0000' };
+          await writeWorkspace(colorSection, colors);
+          await addRemoteIntegration(State.extensionContext);
+
+          assert.deepStrictEqual(readWorkspace(colorSection), colors);
+        });
+
+        test('opening the workspace removes the text colors when the backgrounds are excluded', async () => {
+          await updateExcludedSettings([
+            'titleBar.activeBackground',
+            'titleBar.inactiveBackground',
+          ]);
+          await applyColor(peacockGreen);
+          assert.ok(readWorkspace(colorSection));
+          await addRemoteIntegration(State.extensionContext);
+
+          assert.strictEqual(readWorkspace(colorSection), undefined);
+        });
+      });
+
+      test('opening the workspace removes the color Peacock last wrote', async () => {
+        await applyColor(peacockGreen);
+        await addRemoteIntegration(State.extensionContext);
+
+        assert.strictEqual(readWorkspace(colorSection), undefined);
+      });
+
+      test('opening the workspace removes colors an older version wrote', async () => {
+        await saveAppliedColorMemento('');
+        const colors = prepareColors('#abcdef');
+        delete colors['modernActivityBarItem.activeForeground'];
+        await writeWorkspace(colorSection, colors);
+        await addRemoteIntegration(State.extensionContext);
+
+        assert.strictEqual(readWorkspace(colorSection), undefined);
+      });
+
+      test('opening the workspace removes a color written in a remote window', async () => {
+        await writeWorkspace(colorSection, prepareColors('#abcdef'));
+        await updatePeacockRemoteColor('#abcdef');
+        await addRemoteIntegration(State.extensionContext);
+
+        assert.strictEqual(readWorkspace(colorSection), undefined);
+      });
     });
   });
 });

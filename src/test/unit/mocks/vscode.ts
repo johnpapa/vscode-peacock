@@ -28,13 +28,18 @@ const defaultOutputChannel = {
 export const window = {
   createOutputChannel: vi.fn(() => defaultOutputChannel),
   showInformationMessage: vi.fn(),
+  createStatusBarItem: vi.fn(() => ({ show: vi.fn(), hide: vi.fn() })),
 };
+
+export const StatusBarAlignment = { Left: 1, Right: 2 };
 
 export const workspace = {
   getConfiguration: vi.fn((section?: string) => {
     void section;
     return defaultConfiguration;
   }),
+  workspaceFolders: undefined,
+  onDidChangeConfiguration: vi.fn(),
 };
 
 export const env = {
@@ -51,6 +56,7 @@ export const Uri = {
 
 export const commands = {
   executeCommand: vi.fn(),
+  registerCommand: vi.fn(),
 };
 
 export const extensions = {

@@ -1,18 +1,26 @@
 import * as vscode from 'vscode';
 import { Logger } from '../logging';
-import { ColorSettings, extensionShortName, ISettingsIndexer } from '../models';
+import {
+  ColorAdjustmentOptions,
+  ColorSettings,
+  extensionShortName,
+  ISettingsIndexer,
+} from '../models';
 import {
   getColorCustomizationConfigFromWorkspace,
+  getCurrentColorBeforeAdjustments,
   getExcludedSettings,
   getLiveShareColor,
   getPeacockColor,
   getPeacockRemoteColor,
   prepareColors,
 } from './read-configuration';
-import { getBackgroundColorHex, isValidColorInput } from '../color-library';
+import { getAdjustedColorHex, getBackgroundColorHex, isValidColorInput } from '../color-library';
 import { LiveShareSettings } from '../live-share/enums';
 import {
+  getAppliedColorMemento,
   getColorCustomizationsBackupDoneMemento,
+  saveAppliedColorMemento,
   saveColorCustomizationsBackupDoneMemento,
 } from '../mementos';
 
@@ -22,7 +30,7 @@ const ColorCustomizationBackupSection = `${extensionShortName}.colorCustomizatio
  * Backs up any existing workbench.colorCustomizations settings before Peacock applies its colors.
  * This prevents data loss when users have pre-existing color customizations.
  *
- * Runs at startup and before every color change, because colors can be added at any time.
+ * Runs before every color change, because colors can be added at any time.
  *
  * Returns false when the backup could not be saved. Peacock must not change colors then.
  *
@@ -88,7 +96,8 @@ export async function backupExistingColorCustomizationsIfNeeded(): Promise<boole
 /**
  * Call after Peacock wrote its colors, so they are never mistaken for the user's own.
  */
-export async function markWorkspaceColoredByPeacock(): Promise<void> {
+export async function markWorkspaceColoredByPeacock(color: string): Promise<void> {
+  await saveAppliedColorMemento(color);
   if (!getColorCustomizationsBackupDoneMemento()) {
     await saveColorCustomizationsBackupDoneMemento();
   }
@@ -113,9 +122,79 @@ function getColorsPeacockWouldReplace(colors: ISettingsIndexer): string[] {
   );
 }
 
+/**
+ * Whether the workspace still has colors that Peacock wrote, so they can be removed when
+ * there is no Peacock color. Colors that match none of these are the user's own.
+ */
+export function hasColorsWrittenByPeacock(): boolean {
+  const colors = getColorCustomizationConfigFromWorkspace();
+  const colorsAtRisk = getColorsPeacockWouldReplace(colors);
+  const appliedColor = getAppliedColorMemento();
+  if (hasShadeOf(appliedColor, colors, colorsAtRisk)) {
+    return true;
+  }
+  // Without a record, the colors have to be a whole set that Peacock writes.
+  return [
+    // The color in the workspace: an older version didn't save which color it used.
+    appliedColor || getCurrentColorBeforeAdjustments(),
+    // Written in another window, such as a remote one, which leaves no mark in this one.
+    getPeacockColor(),
+    getPeacockRemoteColor(),
+    getLiveShareColor(LiveShareSettings.VSLSShareColor),
+    getLiveShareColor(LiveShareSettings.VSLSJoinColor),
+  ].some(color => isPeacockSet(color, colors, colorsAtRisk));
+}
+
+/**
+ * Whether any of the colors is the given one, or the lighter or darker shade of it that
+ * Peacock uses for some elements. This doesn't compare every color, because other versions
+ * of Peacock and other settings write a different set for the same color.
+ */
+function hasShadeOf(color: string | undefined, colors: ISettingsIndexer, keys: string[]) {
+  if (!color || !isValidColorInput(color)) {
+    return false;
+  }
+  const hex = getBackgroundColorHex(color);
+  const shades = Object.values(ColorAdjustmentOptions).map(adjustment =>
+    getAdjustedColorHex(hex, adjustment).toLowerCase(),
+  );
+  return keys.some(key => shades.includes(String(colors[key]).toLowerCase()));
+}
+
+/**
+ * Whether the colors are the set Peacock writes for the given color. Older versions wrote
+ * fewer colors, so half of the set is enough. A few matching colors can be the user's own.
+ */
+function isPeacockSet(color: string, colors: ISettingsIndexer, keys: string[]) {
+  if (!isValidColorInput(color)) {
+    return false;
+  }
+  const peacockColors = prepareColors(getBackgroundColorHex(color));
+  return (
+    keys.length > 1 &&
+    keys.length * 2 >= Object.keys(peacockColors).length &&
+    keys.every(key => String(colors[key]).toLowerCase() === peacockColors[key]?.toLowerCase())
+  );
+}
+
+const mainBackgrounds: string[] = [
+  ColorSettings.titleBar_activeBackground,
+  ColorSettings.activityBar_background,
+  ColorSettings.statusBar_background,
+];
+
 function isColoredByPeacock(colors: ISettingsIndexer, colorsAtRisk: string[]) {
   const config = vscode.workspace.getConfiguration(extensionShortName);
-  if (['color', 'remoteColor'].some(setting => config.inspect(setting)?.workspaceValue)) {
+  // A color in the workspace settings can also be set by hand, next to the user's own colors.
+  // Older versions and other settings write a different set, so compare only the main ones.
+  const mainColors = mainBackgrounds.filter(key => colorsAtRisk.includes(key));
+  if (
+    mainColors.length > 0 &&
+    ['color', 'remoteColor'].some(setting => {
+      const color = config.inspect<string>(setting)?.workspaceValue;
+      return mainColors.every(key => hasShadeOf(color, colors, [key]));
+    })
+  ) {
     return true;
   }
 

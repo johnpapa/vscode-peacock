@@ -37,7 +37,7 @@ import {
   areFavoriteColorsReadable,
   backupExistingColorCustomizationsIfNeeded,
 } from './configuration';
-import { applyColor, updateColorSetting } from './apply-color';
+import { applyColor, applyColorFromSettings, updateColorSetting } from './apply-color';
 import { isValidColorInput } from './color-library';
 import { Logger } from './logging';
 import { addLiveShareIntegration } from './live-share';
@@ -61,7 +61,7 @@ export async function activate(context: vscode.ExtensionContext) {
   Logger.info(getMementos(), true, 'Peacock Mementos');
 
   registerCommands();
-  await initializeTheStarterSetOfFavorites();
+  await runStartupStep('add the starter favorites', initializeTheStarterSetOfFavorites);
 
   if (workspace.workspaceFolders) {
     Logger.info('Peacock is in a workspace, so Peacock functionality is available.');
@@ -70,19 +70,41 @@ export async function activate(context: vscode.ExtensionContext) {
      * because they may write peacock settings, and it will fail.
      * This entire function will re-run when a workspace is opened.
      */
-    const canChangeColors = await backupExistingColorCustomizationsIfNeeded();
-    if (canChangeColors) {
-      await checkSurpriseMeOnStartupLogic();
-    }
-    await addLiveShareIntegration(State.extensionContext);
-    if (canChangeColors) {
-      await addRemoteIntegration(State.extensionContext);
-    }
+    await runStartupStep('apply the colors', applyStartupColors);
+    await runStartupStep('connect to Live Share', () =>
+      addLiveShareIntegration(State.extensionContext),
+    );
   } else {
     Logger.info('Peacock is not in a workspace, so Peacock functionality is not available.');
   }
 
   addSubscriptions(); // add these AFTER applying initial config
+}
+
+/**
+ * Runs one step of the startup. A step can fail, for example when the settings can't be
+ * written. The next steps still run, so Peacock keeps listening for settings changes.
+ */
+async function runStartupStep(name: string, step: () => Promise<unknown>) {
+  try {
+    await step();
+  } catch (error) {
+    Logger.info(
+      `${extensionShortName}: Could not ${name} at startup: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    );
+  }
+}
+
+async function applyStartupColors() {
+  // Without a color to apply, the workspace's own colors stay, so there is nothing to back up.
+  const hasColorToApply = getEnvironmentAwareColor() || getSurpriseMeOnStartup();
+  if (hasColorToApply && !(await backupExistingColorCustomizationsIfNeeded())) {
+    return;
+  }
+  await runStartupStep('choose a surprise color', checkSurpriseMeOnStartupLogic);
+  await addRemoteIntegration(State.extensionContext);
 }
 
 function addSubscriptions() {
@@ -105,7 +127,7 @@ function applyPeacock(): (e: vscode.ConfigurationChangeEvent) => any {
       Logger.info(
         `${extensionShortName}: Configuration changed. Changing the color to most recently selected color: ${color}`,
       );
-      await applyColor(color);
+      await applyColorFromSettings(color);
 
       // Only update the color in the workspace settings
       // if there was already a workspace setting
