@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 
 import { applyColorFromSettings } from '../apply-color';
 import { State } from '../models';
-import { getPeacockRemoteColor, getPeacockColor } from '../configuration';
+import { getEnvironmentAwareColor } from '../configuration';
 
 // function remoteExtensionsInstalled(): boolean {
 //   let remoteExtensions = [
@@ -19,11 +19,5 @@ export async function addRemoteIntegration(context: vscode.ExtensionContext) {
   // const remoteExtensions = remoteExtensionsInstalled();
   // await vscode.commands.executeCommand('setContext', 'peacock:remote', remoteExtensions);
 
-  if (vscode.env.remoteName) {
-    const remoteColor = getPeacockRemoteColor() || getPeacockColor();
-    await applyColorFromSettings(remoteColor);
-  } else {
-    const peacockColor = getPeacockColor();
-    await applyColorFromSettings(peacockColor);
-  }
+  await applyColorFromSettings(getEnvironmentAwareColor());
 }

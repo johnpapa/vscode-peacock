@@ -12,7 +12,10 @@ import {
   State,
 } from '../../models';
 import { setupTestSuite, teardownTestSuite, setupTest } from './lib/setup-teardown-test-suite';
-import { isValidColorInput } from '../../color-library';
+import { getDarkenedColorHex, isValidColorInput } from '../../color-library';
+import { darkenHandler } from '../../commands';
+import { getStatusBarItem } from '../../statusbar';
+import { waitUntil } from './lib/wait-until';
 import { executeCommand, stubQuickPick } from './lib/constants';
 
 import {
@@ -22,6 +25,9 @@ import {
   updatePeacockColor,
   updatePeacockRemoteColor,
   getPeacockRemoteColor,
+  getAffectedElements,
+  getDarkenLightenPercentage,
+  updateAffectedElements,
 } from '../../configuration';
 import { RemoteNames } from '../../remote';
 import { applyColor } from '../../apply-color';
@@ -259,5 +265,50 @@ suite('Remote Integration', () => {
 
     assert.ok(isValidColorInput(value), 'Color should be valid');
     assert.equal(value, azureBlue, 'Should use remoteColor when it is set');
+  });
+
+  suite('when remoteColor is not set and peacock.color is', () => {
+    let remoteNameStub: sinon.SinonStub;
+
+    setup(async () => {
+      await updatePeacockColor(peacockGreen);
+      await updatePeacockRemoteColor(undefined);
+      remoteNameStub = sinon.stub(vscode.env, 'remoteName').value(RemoteNames.wsl);
+    });
+
+    teardown(() => remoteNameStub.restore());
+
+    test('the colors stay when a Peacock setting changes', async () => {
+      await applyColor(peacockGreen);
+      const affectedElements = getAffectedElements();
+      try {
+        await updateAffectedElements({ ...affectedElements, statusBar: false });
+        await waitUntil(() => !getColorCustomizationConfig()[ColorSettings.statusBar_background]);
+        // The handler has run, and it kept the elements that are still on.
+        assert.equal(
+          getColorCustomizationConfig()[ColorSettings.titleBar_activeBackground],
+          peacockGreen,
+        );
+      } finally {
+        await updateAffectedElements(affectedElements);
+      }
+    });
+
+    test('darkening changes only the remote color', async () => {
+      await darkenHandler();
+
+      const darkened = getDarkenedColorHex(peacockGreen, getDarkenLightenPercentage());
+      const config = getPeacockWorkspace();
+      assert.equal(config[StandardSettings.RemoteColor], darkened);
+      assert.equal(config[StandardSettings.Color], peacockGreen);
+      assert.equal(
+        getColorCustomizationConfig()[ColorSettings.titleBar_activeBackground],
+        darkened,
+      );
+    });
+
+    test('the status bar shows the color', () => {
+      assert.ok(getStatusBarItem().text.endsWith(peacockGreen));
+    });
   });
 });

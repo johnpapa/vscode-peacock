@@ -5,7 +5,9 @@ import {
   IPeacockSettings,
   Commands,
   azureBlue,
+  ColorSettings,
   peacockGreen,
+  StandardSettings,
   customColorPickerLabel,
   timeout,
 } from '../../models';
@@ -17,7 +19,11 @@ import {
   getFavoriteColors,
   updateFavoriteColors,
   getEnvironmentAwareColor,
+  getColorCustomizationConfigFromWorkspace,
   getCurrentColorBeforeAdjustments,
+  getPeacockWorkspace,
+  updatePeacockColorInUserSettings,
+  updateWorkspaceConfiguration,
 } from '../../configuration';
 
 suite('Favorite colors', () => {
@@ -76,6 +82,45 @@ suite('Favorite colors', () => {
 
     assert.ok(!isValidColorInput(colorAfter));
     assert.ok(colorAfter === colorBefore);
+  });
+
+  suite('pressing Esc after highlighting a favorite', () => {
+    const titleBar = ColorSettings.titleBar_activeBackground;
+    let stub: sinon.SinonStub;
+
+    setup(() => {
+      stub = sinon.stub(vscode.window, 'showQuickPick').callsFake((async (
+        _items: unknown,
+        options: vscode.QuickPickOptions,
+      ) => {
+        await options.onDidSelectItem!(`Azure Blue -> ${azureBlue}`);
+        assert.equal(getColorCustomizationConfigFromWorkspace()[titleBar], azureBlue);
+        return undefined;
+      }) as any);
+    });
+    teardown(() => stub.restore());
+
+    test('goes back to the color in the user settings without saving it', async () => {
+      await updatePeacockColorInUserSettings(peacockGreen);
+      try {
+        await executeCommand(Commands.changeColorToFavorite);
+
+        assert.equal(getColorCustomizationConfigFromWorkspace()[titleBar], peacockGreen);
+        assert.ok(!getPeacockWorkspace().inspect(StandardSettings.Color)?.workspaceValue);
+      } finally {
+        await updatePeacockColorInUserSettings(undefined);
+      }
+    });
+
+    test("brings back the user's own colors when no Peacock color is set", async () => {
+      const ownColors = { 'editor.background': '#101010', [titleBar]: '#123456' };
+      await updateWorkspaceConfiguration(ownColors);
+
+      await executeCommand(Commands.changeColorToFavorite);
+
+      assert.deepStrictEqual(getColorCustomizationConfigFromWorkspace(), ownColors);
+      await updateWorkspaceConfiguration(undefined);
+    });
   });
 
   test('set to favorite color is noop when there are no favorites ', async () => {

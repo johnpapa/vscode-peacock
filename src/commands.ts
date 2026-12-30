@@ -4,7 +4,13 @@ import {
   getDarkenedColorHex,
   getLightenedColorHex,
 } from './color-library';
-import { applyColor, unapplyColors, updateColorSetting } from './apply-color';
+import {
+  applyColor,
+  getOwnColors,
+  restoreWorkspaceColors,
+  unapplyColors,
+  updateColorSetting,
+} from './apply-color';
 import { State, peacockGreen, docsUri } from './models';
 import {
   getDarkenLightenPercentage,
@@ -24,13 +30,12 @@ import {
 import { promptForFavoriteColor, promptForFavoriteColorName } from './inputs';
 import { promptForCustomColorViaColorPicker } from './color-picker-webview';
 import {
-  resolveFavoriteSelectionAction,
   canSaveFavoriteColor,
   getSideBarDarknessOptions,
   getSideBarDarkenedColor,
 } from './commands-helpers';
 
-import { resetLiveSharePreviousColors } from './live-share';
+import { getShownColor, resetLiveSharePreviousColors } from './live-share';
 import { notify } from './notification';
 import * as vscode from 'vscode';
 
@@ -154,22 +159,19 @@ export async function changeColorToPeacockGreenHandler() {
 }
 
 export async function changeColorToFavoriteHandler() {
-  // Remember the color we started with
-  const startingColor = getEnvironmentAwareColor();
+  // Highlighting a favorite previews it, so remember what the window shows now.
+  const shownColor = getShownColor();
+  const ownColors = getOwnColors();
   const favoriteColor = await promptForFavoriteColor();
-  const action = resolveFavoriteSelectionAction(favoriteColor, startingColor, isValidColorInput);
 
-  if (action.action === 'unapply') {
-    // No favorite was selected. We had no color to start, either.
-    // We need re unapply the colors, and NOT write a color to settings.
-    await unapplyColors();
+  if (!isValidColorInput(favoriteColor)) {
+    // Nothing was selected, so take the preview back and leave the settings alone.
+    await restoreWorkspaceColors(ownColors, shownColor);
     return State.extensionContext;
   }
 
-  if (action.color) {
-    await applyColor(action.color);
-    await updateColorSetting(action.color);
-  }
+  await applyColor(favoriteColor);
+  await updateColorSetting(favoriteColor);
   return State.extensionContext;
 }
 

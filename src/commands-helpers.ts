@@ -1,23 +1,5 @@
 import { getDarkenedColorHex } from './color-library';
 
-type FavoriteAction = 'apply' | 'unapply';
-
-export function resolveFavoriteSelectionAction(
-  favoriteColor: string,
-  startingColor: string,
-  isValidColorInput: (color: string) => boolean,
-): { action: FavoriteAction; color?: string } {
-  if (isValidColorInput(favoriteColor)) {
-    return { action: 'apply', color: favoriteColor };
-  }
-
-  if (startingColor) {
-    return { action: 'apply', color: startingColor };
-  }
-
-  return { action: 'unapply' };
-}
-
 export function canSaveFavoriteColor(color: string | undefined, name: string | undefined) {
   return !!color && !!name;
 }

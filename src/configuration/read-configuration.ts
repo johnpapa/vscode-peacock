@@ -148,8 +148,8 @@ export function getDarkForegroundColor() {
 }
 
 export function getEnvironmentAwareColor() {
-  const color = vscode.env.remoteName ? getPeacockRemoteColor() : getPeacockColor();
-  return color;
+  // A remote window without its own color uses the regular one.
+  return (vscode.env.remoteName && getPeacockRemoteColor()) || getPeacockColor();
 }
 
 export function getPeacockColor() {
