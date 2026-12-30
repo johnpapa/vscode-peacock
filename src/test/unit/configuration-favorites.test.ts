@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import { mergeStarterAndExistingFavorites } from '../../configuration/update-configuration';
 import {
   areFavoriteColorsReadable,
+  getExcludedSettings,
   getFavoriteColors,
   getRandomFavoriteColor,
 } from '../../configuration';
@@ -30,6 +31,12 @@ describe('Favorite configuration helpers', () => {
 
   it('parses quick pick favorite values', () => {
     expect(parseFavoriteColorValue('Azure Blue -> #007fff')).toBe('#007fff');
+    expect(parseFavoriteColorValue('Day -> Night -> #103362')).toBe('#103362');
+  });
+
+  it('keeps entries without a name when merging', () => {
+    const broken = [null, { value: '#111111' }, { value: '#222222' }] as any[];
+    expect(mergeStarterAndExistingFavorites([], broken)).toEqual(broken);
   });
 });
 
@@ -72,5 +79,43 @@ describe('Favorites setting that is not a list (#808)', () => {
     stubFavorites([{ name: 'Azure Blue', value: '#007fff' }]);
     expect(getFavoriteColors().menu).toEqual(['Azure Blue -> #007fff']);
     expect(areFavoriteColorsReadable()).toBe(true);
+  });
+});
+
+describe('Reading favorites', () => {
+  const stubSettings = (settings: Record<string, unknown>) =>
+    vi.spyOn(vscode.workspace, 'getConfiguration').mockReturnValue({
+      get: (setting: string) => settings[setting],
+    } as unknown as vscode.WorkspaceConfiguration);
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const green = { name: 'Green', value: '#42B883' };
+  const blue = { name: 'Blue', value: '#007fff' };
+
+  it('skips entries without a valid color', () => {
+    stubSettings({
+      favoriteColors: [null, 'red', { name: 'None' }, { name: 'Bad', value: 'nope' }, green],
+    });
+    expect(getFavoriteColors()).toEqual({ menu: ['Green -> #42B883'], values: [green] });
+  });
+
+  it('picks a random favorite other than the current color', () => {
+    stubSettings({ favoriteColors: [green, blue], color: '#42b883' });
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    expect(getRandomFavoriteColor()).toEqual(blue);
+  });
+
+  it('picks the current color when every favorite has it', () => {
+    stubSettings({ favoriteColors: [green, { ...green, name: 'Same' }], color: '#42b883' });
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    expect(getRandomFavoriteColor()).toEqual(green);
+  });
+
+  it.each([[null], ['statusBar.background'], [{}]])('reads excludedSettings %j as none', value => {
+    stubSettings({ excludedSettings: value });
+    expect(getExcludedSettings()).toEqual([]);
   });
 });

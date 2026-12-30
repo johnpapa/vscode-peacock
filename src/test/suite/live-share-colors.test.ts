@@ -18,9 +18,18 @@ import {
   LiveShareSettings,
   onLiveShareSessionChange,
 } from '../../live-share';
-import { azureBlue, ColorSettings, IPeacockSettings, peacockGreen, State } from '../../models';
+import {
+  azureBlue,
+  ColorSettings,
+  IPeacockSettings,
+  peacockGreen,
+  State,
+  timeout,
+} from '../../models';
 import { getColorForSettingsChange } from '../../extension';
+import { runColorChange } from '../../color-change-queue';
 import { executeCommand } from './lib/constants';
+import { waitUntil } from './lib/wait-until';
 import { setupTest, setupTestSuite, teardownTestSuite } from './lib/setup-teardown-test-suite';
 
 // These run without the Live Share extension: the session events are simulated.
@@ -202,6 +211,23 @@ suite('Live Share keeps workspace colors', () => {
 
     await end();
     assert.strictEqual(change('affectStatusBar'), peacockGreen);
+  });
+
+  test('other color changes still work while Live Share does not answer', async () => {
+    let answer!: () => void;
+    const getApi = sandbox
+      .stub(vsls, 'getApi')
+      .returns(new Promise(resolve => (answer = () => resolve(null))));
+    answerPrompt(undefined);
+    const command = changeColorOfLiveShareHostHandler();
+    await waitUntil(() => getApi.called);
+
+    const change = runColorChange(() => applyColor(peacockGreen));
+    const result = await Promise.race([change.then(() => 'changed'), timeout(2000)]);
+
+    answer();
+    await command;
+    assert.strictEqual(result, 'changed');
   });
 
   suite('with the Live Share extension', () => {

@@ -2,6 +2,7 @@
 import * as vsls from 'vsls';
 import * as vscode from 'vscode';
 
+import { runColorChange } from '../color-change-queue';
 import { applyColor, getOwnColors, restoreWorkspaceColors } from '../apply-color';
 import { registerLiveShareIntegrationCommands } from './liveshare-commands';
 import { ISettingsIndexer, State } from '../models';
@@ -35,7 +36,13 @@ async function setLiveShareSessionWorkspaceColors(isHost: boolean): Promise<bool
   return true;
 }
 
-export async function onLiveShareSessionChange(session: Pick<vsls.Session, 'id' | 'role'>) {
+type SessionChange = Pick<vsls.Session, 'id' | 'role'>;
+
+export function onLiveShareSessionChange(session: SessionChange) {
+  return runColorChange(() => applySessionChange(session));
+}
+
+async function applySessionChange(session: SessionChange) {
   // If there isn't a session ID, then that
   // means the session has been ended.
   if (!session.id) {
@@ -54,6 +61,9 @@ export async function onLiveShareSessionChange(session: Pick<vsls.Session, 'id' 
 
 /**
  * Returns whether a Live Share color was applied to the current session.
+ *
+ * Don't call this inside a color change: it waits for the Live Share extension, which may
+ * take long or never answer, and every other color change would wait too.
  */
 export async function refreshLiveShareSessionColor(isHostRole: boolean): Promise<boolean> {
   const vslsApi = await vsls.getApi();
@@ -68,7 +78,7 @@ export async function refreshLiveShareSessionColor(isHostRole: boolean): Promise
   }
 
   const isHost = vslsApi.session.role === vsls.Role.Host;
-  return await setLiveShareSessionWorkspaceColors(isHost);
+  return await runColorChange(() => setLiveShareSessionWorkspaceColors(isHost));
 }
 
 export async function addLiveShareIntegration(context: vscode.ExtensionContext) {

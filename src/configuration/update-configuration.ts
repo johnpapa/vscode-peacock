@@ -13,7 +13,10 @@ import {
   isObjectEmpty,
 } from '../models';
 import { Logger } from '../logging';
-import { getFavoriteColors, getColorCustomizationConfigFromWorkspace } from './read-configuration';
+import {
+  getFavoriteColorsSetting,
+  getColorCustomizationConfigFromWorkspace,
+} from './read-configuration';
 import { LiveShareSettings } from '../live-share';
 
 export async function updateGlobalConfiguration(setting: AllSettings, value?: any) {
@@ -109,15 +112,13 @@ export async function updateSurpriseMeInFavoritesOrder(value: boolean) {
 }
 
 export async function addNewFavoriteColor(name: string, value: string) {
-  const { values: favoriteColors } = getFavoriteColors();
-  const newFavoriteColors = [...favoriteColors, { name, value }];
+  const newFavoriteColors = [...getFavoriteColorsSetting(), { name, value }];
   return await updateFavoriteColors(newFavoriteColors);
 }
 
 export async function writeRecommendedFavoriteColors(overrideFavorites?: IFavoriteColors[]) {
   const starter = overrideFavorites || starterSetOfFavorites;
-  const { values: existingFavoriteColors } = getFavoriteColors();
-  const newFavoriteColors = mergeStarterAndExistingFavorites(starter, existingFavoriteColors);
+  const newFavoriteColors = mergeStarterAndExistingFavorites(starter, getFavoriteColorsSetting());
   return await updateFavoriteColors(newFavoriteColors);
 }
 
@@ -183,6 +184,7 @@ export function mergeStarterAndExistingFavorites(
   // starter set must be first, so it overrides the existing ones if their are dupes.
   const faves = [...starter, ...existingFavoriteColors];
   return faves.filter((fav, position, arr) => {
-    return arr.map(o => o.name).indexOf(fav.name) === position;
+    // An entry without a name can't be a duplicate. Keep it, so the user can fix it.
+    return !fav?.name || arr.findIndex(o => o?.name === fav.name) === position;
   });
 }

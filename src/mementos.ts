@@ -31,7 +31,7 @@ async function saveGlobalMemento(mementoName: string, value: any) {
 }
 
 export async function saveFavoritesVersionGlobalMemento(version: string) {
-  saveGlobalMemento(peacockMementos.favoritesVersion, version);
+  await saveGlobalMemento(peacockMementos.favoritesVersion, version);
 }
 
 export async function saveSurpriseMeFavoritesOrderGlobalMemento(index: number, key: string) {

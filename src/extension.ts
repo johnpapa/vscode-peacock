@@ -35,6 +35,7 @@ import {
   areFavoriteColorsReadable,
   backupExistingColorCustomizationsIfNeeded,
 } from './configuration';
+import { runColorChange } from './color-change-queue';
 import { applyColor, applyColorFromSettings, updateColorSetting } from './apply-color';
 import { isValidColorInput } from './color-library';
 import { Logger } from './logging';
@@ -42,6 +43,7 @@ import { addLiveShareIntegration, getShownColor } from './live-share';
 import { updateStatusBar } from './statusbar';
 import { addRemoteIntegration } from './remote';
 import {
+  getFavoritesVersionGlobalMemento,
   saveFavoritesVersionGlobalMemento,
   getMementos,
   getSurpriseMeFavoritesOrderIndexGlobalMemento,
@@ -69,7 +71,7 @@ export async function activate(context: vscode.ExtensionContext) {
      * because they may write peacock settings, and it will fail.
      * This entire function will re-run when a workspace is opened.
      */
-    await runStartupStep('apply the colors', applyStartupColors);
+    await runStartupStep('apply the colors', () => runColorChange(applyStartupColors));
     await runStartupStep('connect to Live Share', () =>
       addLiveShareIntegration(State.extensionContext),
     );
@@ -122,36 +124,41 @@ export function getColorForSettingsChange(e: vscode.ConfigurationChangeEvent) {
 
 function applyPeacock(): (e: vscode.ConfigurationChangeEvent) => any {
   return async e => {
-    const color = getColorForSettingsChange(e);
-    const appliedColor = getCurrentColorBeforeAdjustments();
-    if (checkIfPeacockSettingsChanged(e) && (color || appliedColor)) {
-      /**
-       * If the settings have changed
-       * AND (either we have a peacock.color/remoteColor to apply
-       *       OR we have an applied color already in the color customizations),
-       * Then we apply the "color"
-       */
-      Logger.info(
-        `${extensionShortName}: Configuration changed. Changing the color to most recently selected color: ${color}`,
-      );
-      await applyColorFromSettings(color);
+    if (checkIfPeacockSettingsChanged(e)) {
+      await runColorChange(() => applyColorAfterSettingsChange(e));
     }
-    updateStatusBar();
   };
 }
 
+async function applyColorAfterSettingsChange(e: vscode.ConfigurationChangeEvent) {
+  const color = getColorForSettingsChange(e);
+  // Apply when there is a Peacock color, or when earlier colors are still in the workspace.
+  if (color || getCurrentColorBeforeAdjustments()) {
+    Logger.info(
+      `${extensionShortName}: Configuration changed. Changing the color to most recently selected color: ${color}`,
+    );
+    await applyColorFromSettings(color);
+  }
+  updateStatusBar();
+}
+
+function registerColorChange(command: Commands, handler: () => Promise<unknown>) {
+  commands.registerCommand(command, () => runColorChange(handler));
+}
+
+// Commands that ask a question first are not one color change. They queue only what they write.
 function registerCommands() {
   commands.registerCommand(Commands.showDocumentation, showDocumentationHandler);
-  commands.registerCommand(Commands.resetWorkspaceColors, resetWorkspaceColorsHandler);
-  commands.registerCommand(Commands.removeAllColors, removeAllPeacockColorsHandler);
+  registerColorChange(Commands.resetWorkspaceColors, resetWorkspaceColorsHandler);
+  registerColorChange(Commands.removeAllColors, removeAllPeacockColorsHandler);
   commands.registerCommand(Commands.saveColorToFavorites, saveColorToFavoritesHandler);
   commands.registerCommand(Commands.enterColor, enterColorHandler);
-  commands.registerCommand(Commands.changeColorToRandom, changeColorToRandomHandler);
+  registerColorChange(Commands.changeColorToRandom, changeColorToRandomHandler);
   commands.registerCommand(Commands.addRecommendedFavorites, addRecommendedFavoritesHandler);
-  commands.registerCommand(Commands.changeColorToPeacockGreen, changeColorToPeacockGreenHandler);
+  registerColorChange(Commands.changeColorToPeacockGreen, changeColorToPeacockGreenHandler);
   commands.registerCommand(Commands.changeColorToFavorite, changeColorToFavoriteHandler);
-  commands.registerCommand(Commands.darken, darkenHandler);
-  commands.registerCommand(Commands.lighten, lightenHandler);
+  registerColorChange(Commands.darken, darkenHandler);
+  registerColorChange(Commands.lighten, lightenHandler);
   commands.registerCommand(Commands.showAndCopyCurrentColor, showAndCopyCurrentColorHandler);
   commands.registerCommand(Commands.affectSideBarBackground, setSideBarDarknessLevelHandler);
 }
@@ -160,7 +167,7 @@ export function deactivate() {
   // Logger.info(`${extensionShortName}: Extension "vscode-peacock" is now deactive`);
 }
 
-async function initializeTheStarterSetOfFavorites() {
+export async function initializeTheStarterSetOfFavorites() {
   // If the version has changed, we write the current set of favorites to user settings.json,
   // merging them with any the user has created on their own
   const currentVersion = getExtensionVersion();
@@ -173,11 +180,15 @@ async function initializeTheStarterSetOfFavorites() {
     Logger.info('Peacock skipped the starter favorites: peacock.favoriteColors is not a list.');
     return;
   }
+  if (getFavoritesVersionGlobalMemento()) {
+    // They had the starter favorites before, so an empty list is their choice.
+    return;
+  }
   const { values: favoritesValues } = getFavoriteColors();
   if (!favoritesValues.length) {
     await writeRecommendedFavoriteColors();
-    await saveFavoritesVersionGlobalMemento(currentVersion);
   }
+  await saveFavoritesVersionGlobalMemento(currentVersion);
 }
 
 export async function checkSurpriseMeOnStartupLogic() {

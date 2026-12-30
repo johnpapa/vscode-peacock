@@ -19,6 +19,11 @@ All notable changes to the code will be documented in this file.
 - Fixed Reset Workspace Colors deleting the Live Share colors from your user settings, which affected every workspace ([#839](https://github.com/johnpapa/vscode-peacock/pull/839)). Remove All Global and Workspace Colors still removes them
 - Fixed the side bar color staying after a reset, with no command to remove it ([#839](https://github.com/johnpapa/vscode-peacock/pull/839)). A side bar color you set yourself stays
 - Fixed the status bar showing the old color after a reset ([#839](https://github.com/johnpapa/vscode-peacock/pull/839))
+- Fixed Surprise Me freezing every extension in the window when all your favorites have the current color ([#840](https://github.com/johnpapa/vscode-peacock/pull/840))
+- Fixed one bad favorite, or `peacock.excludedSettings` set to something other than a list, stopping Peacock ([#840](https://github.com/johnpapa/vscode-peacock/pull/840)). Peacock skips a favorite without a valid color and leaves it in your settings
+- Fixed the starter favorites coming back after you emptied the list ([#840](https://github.com/johnpapa/vscode-peacock/pull/840))
+- Fixed favorites with `->` in the name not working, and removing the colors when highlighted ([#840](https://github.com/johnpapa/vscode-peacock/pull/840))
+- Fixed quick color changes undoing each other, such as pressing Darken twice ([#840](https://github.com/johnpapa/vscode-peacock/pull/840)). Peacock now makes one color change at a time
 
 ### Docs
 

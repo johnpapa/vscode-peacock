@@ -21,6 +21,7 @@ import {
 } from '../models';
 import {
   getAdjustedColorHex,
+  isValidColorInput,
   getBadgeBackgroundColorHex,
   getBackgroundHoverColorHex,
   getDebuggingBackgroundColorHex,
@@ -196,10 +197,20 @@ export function areFavoriteColorsReadable() {
   return favoriteColors === null || favoriteColors === undefined || Array.isArray(favoriteColors);
 }
 
+/**
+ * The favorites exactly as they are in the settings, for adding to them without losing any.
+ */
+export function getFavoriteColorsSetting(): IFavoriteColors[] {
+  const favoriteColors = readConfiguration<unknown>(StandardSettings.FavoriteColors);
+  return Array.isArray(favoriteColors) ? favoriteColors : [];
+}
+
+/**
+ * The favorites Peacock can use. An entry without a valid color is skipped.
+ */
 export function getFavoriteColors() {
   const sep = favoriteColorSeparator;
-  const favoriteColors = readConfiguration<unknown>(StandardSettings.FavoriteColors);
-  const values: IFavoriteColors[] = Array.isArray(favoriteColors) ? favoriteColors : [];
+  const values = getFavoriteColorsSetting().filter(fav => isValidColorInput(fav?.value));
   const menu = values.map(fav => `${fav.name} ${sep} ${fav.value}`);
   return {
     menu,
@@ -207,17 +218,12 @@ export function getFavoriteColors() {
   };
 }
 
-export function getRandomFavoriteColor() {
+export function getRandomFavoriteColor(): IFavoriteColors | undefined {
   const { values: favoriteColors } = getFavoriteColors();
-  const currentColor = getEnvironmentAwareColor();
-  let newColorFromFavorites: IFavoriteColors;
-  do {
-    newColorFromFavorites = favoriteColors[Math.floor(Math.random() * favoriteColors.length)];
-  } while (
-    favoriteColors.length > 1 &&
-    newColorFromFavorites.value.toLowerCase() === currentColor.toLowerCase()
-  );
-  return newColorFromFavorites;
+  const currentColor = getEnvironmentAwareColor()?.toLowerCase();
+  const otherColors = favoriteColors.filter(fav => fav.value.toLowerCase() !== currentColor);
+  const choices = otherColors.length ? otherColors : favoriteColors;
+  return choices[Math.floor(Math.random() * choices.length)];
 }
 
 export function getSurpriseMeOnStartup() {
@@ -253,8 +259,9 @@ export function getElementAdjustments() {
   return adjustments || {};
 }
 
-export function getExcludedSettings() {
-  return readConfiguration<string[]>(StandardSettings.ExcludedSettings, []);
+export function getExcludedSettings(): string[] {
+  const excludedSettings = readConfiguration<unknown>(StandardSettings.ExcludedSettings);
+  return Array.isArray(excludedSettings) ? excludedSettings : [];
 }
 
 export function getElementAdjustment(elementName: string): ColorAdjustment {
@@ -543,54 +550,6 @@ export function getOriginalColorsForAllElements() {
     ),
   };
   return originalElementColors;
-}
-
-export function hasFavorites() {
-  const s = getAllUserSettings();
-  return s.favoriteColors.values.length;
-}
-
-function getAllUserSettings() {
-  const favoriteColors = getFavoriteColors();
-  const elementAdjustments = getElementAdjustments();
-  const keepBadgeColor = getKeepBadgeColor();
-  const keepForegroundColor = getKeepForegroundColor();
-  const surpriseMeOnStartup = getSurpriseMeOnStartup();
-  const surpriseMeInFavoritesOrder = getSurpriseMeInFavoritesOrder();
-  const darkForegroundColor = getDarkForegroundColor();
-  const lightForegroundColor = getLightForegroundColor();
-  const {
-    activityBar: affectActivityBar,
-    statusBar: affectStatusBar,
-    debuggingStatusBar: affectDebuggingStatusBar,
-    titleBar: affectTitleBar,
-    editorGroupBorder: affectEditorGroupBorder,
-    panelBorder: affectPanelBorder,
-    sideBarBorder: affectSideBarBorder,
-    sashHover: affectSashHover,
-    tabActiveBorder: affectTabActiveBorder,
-    tabActiveBackground: affectTabActiveBackground,
-  } = getAffectedElements();
-  return {
-    favoriteColors,
-    elementAdjustments,
-    keepBadgeColor,
-    keepForegroundColor,
-    surpriseMeOnStartup,
-    surpriseMeInFavoritesOrder,
-    darkForegroundColor,
-    lightForegroundColor,
-    affectActivityBar,
-    affectStatusBar,
-    affectDebuggingStatusBar,
-    affectTitleBar,
-    affectEditorGroupBorder,
-    affectPanelBorder,
-    affectSideBarBorder,
-    affectSashHover,
-    affectTabActiveBorder,
-    affectTabActiveBackground,
-  };
 }
 
 function getOriginalColor(color: string, adjustment: ColorAdjustment) {
