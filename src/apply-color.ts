@@ -9,6 +9,7 @@ import {
   updatePeacockRemoteColor,
   getExcludedSettings,
   backupExistingColorCustomizationsIfNeeded,
+  hasColorsWrittenByPeacock,
   markWorkspaceColoredByPeacock,
 } from './configuration';
 import { Logger } from './logging';
@@ -118,12 +119,24 @@ export async function applyColor(input: string) {
   const colorCustomizations = mergeColorCustomizations(existingColors, updatedColors);
 
   await updateWorkspaceConfiguration(colorCustomizations);
-  await markWorkspaceColoredByPeacock();
+  await markWorkspaceColoredByPeacock(color);
   updateStatusBar();
 
   Logger.info(`${extensionShortName}: Peacock is now using ${color}`);
 
   return color;
+}
+
+/**
+ * Applies the color from the settings. If there is none, this removes the colors Peacock
+ * wrote before, and leaves a workspace that only has the user's own colors as it is.
+ */
+export async function applyColorFromSettings(color: string) {
+  if (isValidColorInput(color) || hasColorsWrittenByPeacock()) {
+    await applyColor(color);
+    return;
+  }
+  updateStatusBar();
 }
 
 export async function updateColorSetting(color: string) {

@@ -136,6 +136,26 @@ export async function saveColorCustomizationsBackupDoneMemento(done = true): Pro
   fallbackWorkspaceMementos.set(name, done);
 }
 
+// The color Peacock last wrote to this workspace. It tells Peacock's colors from the user's own.
+export function getAppliedColorMemento(): string {
+  const name = peacockMementos.appliedColor;
+  const workspaceState = State.extensionContext?.workspaceState;
+  if (workspaceState) {
+    return workspaceState.get<string>(name, '');
+  }
+  return fallbackWorkspaceMementos.get(name) ?? '';
+}
+
+export async function saveAppliedColorMemento(color: string): Promise<void> {
+  const name = peacockMementos.appliedColor;
+  const workspaceState = State.extensionContext?.workspaceState;
+  if (workspaceState) {
+    await workspaceState.update(name, color);
+    return;
+  }
+  fallbackWorkspaceMementos.set(name, color);
+}
+
 export function getMementos() {
   const mementos: IMementoLog[] = [];
 

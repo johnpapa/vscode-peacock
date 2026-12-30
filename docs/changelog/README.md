@@ -4,6 +4,12 @@ All notable changes to the code will be documented in this file.
 
 ## Unreleased
 
+### Fixes
+
+- Fixed Peacock removing your own title bar, status bar and activity bar colors when no Peacock color is set ([#836](https://github.com/johnpapa/vscode-peacock/pull/836)). This happened when a workspace opened and when a Peacock setting changed
+- Fixed Peacock skipping the backup of your own colors when `peacock.color` was added to the workspace settings by hand ([#836](https://github.com/johnpapa/vscode-peacock/pull/836))
+- Fixed Peacock ignoring settings changes until the window reloads after it couldn't write to the settings at startup ([#836](https://github.com/johnpapa/vscode-peacock/pull/836))
+
 ### Docs
 
 - The agent guide now covers how to judge issues and pull requests, and who merges what ([#834](https://github.com/johnpapa/vscode-peacock/pull/834))

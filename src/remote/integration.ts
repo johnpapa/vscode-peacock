@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 
-import { applyColor } from '../apply-color';
+import { applyColorFromSettings } from '../apply-color';
 import { State } from '../models';
 import { getPeacockRemoteColor, getPeacockColor } from '../configuration';
 
@@ -21,9 +21,9 @@ export async function addRemoteIntegration(context: vscode.ExtensionContext) {
 
   if (vscode.env.remoteName) {
     const remoteColor = getPeacockRemoteColor() || getPeacockColor();
-    await applyColor(remoteColor);
+    await applyColorFromSettings(remoteColor);
   } else {
     const peacockColor = getPeacockColor();
-    await applyColor(peacockColor);
+    await applyColorFromSettings(peacockColor);
   }
 }
