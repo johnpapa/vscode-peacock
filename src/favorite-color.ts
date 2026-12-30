@@ -2,5 +2,6 @@ import { favoriteColorSeparator } from './models';
 
 export function parseFavoriteColorValue(text: string) {
   const sep = favoriteColorSeparator;
-  return text.substring(text.indexOf(sep) + sep.length + 1);
+  // The name can contain the separator too, so split at the last one.
+  return text.substring(text.lastIndexOf(sep) + sep.length + 1);
 }

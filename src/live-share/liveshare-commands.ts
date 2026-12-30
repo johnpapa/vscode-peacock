@@ -3,6 +3,7 @@ import { commands } from 'vscode';
 
 import { promptForFavoriteColor } from '../inputs';
 import { isValidColorInput } from '../color-library';
+import { runColorChange } from '../color-change-queue';
 import { getOwnColors, restoreWorkspaceColors } from '../apply-color';
 import { LiveShareCommands, LiveShareSettings } from './enums';
 import { refreshLiveShareSessionColor } from './integration';
@@ -24,12 +25,10 @@ const changeColorOfLiveShareSessionFactory = (isHost: boolean) => {
     }
 
     const isRefreshed = await refreshLiveShareSessionColor(isHost);
-    // we are in the session and have updated the color, so return
-    if (isRefreshed) {
-      return State.extensionContext;
+    if (!isRefreshed) {
+      // The prompt only previews the color, so put the workspace's colors back.
+      await runColorChange(() => restoreWorkspaceColors(ownColors));
     }
-    // The prompt only previews the color, so put the workspace's colors back.
-    await restoreWorkspaceColors(ownColors);
     return State.extensionContext;
   };
 };

@@ -4,6 +4,7 @@ import {
   getDarkenedColorHex,
   getLightenedColorHex,
 } from './color-library';
+import { runColorChange } from './color-change-queue';
 import {
   applyColor,
   getOwnColors,
@@ -105,6 +106,13 @@ export async function saveColorToFavoritesHandler() {
   return State.extensionContext;
 }
 
+function changeColor(color: string) {
+  return runColorChange(async () => {
+    await applyColor(color);
+    await updateColorSetting(color);
+  });
+}
+
 export async function enterColorHandler(color?: string) {
   // Programmatic/keybinding callers that already pass a color skip the UI
   // entirely, same as before (#708 follow-up merge -- see below).
@@ -112,8 +120,7 @@ export async function enterColorHandler(color?: string) {
     if (!isValidColorInput(color)) {
       throw new Error(`Invalid HEX or named color "${color}"`);
     }
-    await applyColor(color);
-    await updateColorSetting(color);
+    await changeColor(color);
     return State.extensionContext;
   }
 
@@ -130,8 +137,7 @@ export async function enterColorHandler(color?: string) {
     // User canceled; the picker itself already reverted any live preview.
     return State.extensionContext;
   }
-  await applyColor(selectedColor);
-  await updateColorSetting(selectedColor);
+  await changeColor(selectedColor);
   return State.extensionContext;
 }
 
@@ -179,12 +185,11 @@ export async function changeColorToFavoriteHandler() {
 
   if (!isValidColorInput(favoriteColor)) {
     // Nothing was selected, so take the preview back and leave the settings alone.
-    await restoreWorkspaceColors(ownColors, shownColor);
+    await runColorChange(() => restoreWorkspaceColors(ownColors, shownColor));
     return State.extensionContext;
   }
 
-  await applyColor(favoriteColor);
-  await updateColorSetting(favoriteColor);
+  await changeColor(favoriteColor);
   return State.extensionContext;
 }
 
@@ -229,8 +234,8 @@ const sideBarBackgroundKey = 'sideBar.background';
  * Removes the side bar color if Peacock wrote it. Otherwise it is the user's own.
  */
 async function removePeacockSideBarColor() {
-  const colorCustomizations = { ...getColorCustomizationConfigFromWorkspace() };
-  const sideBarColor = colorCustomizations[sideBarBackgroundKey]?.toLowerCase();
+  const sideBarColor =
+    getColorCustomizationConfigFromWorkspace()[sideBarBackgroundKey]?.toLowerCase();
   // Peacock 4.5 and older didn't remember the color, so also check the shades of the current ones.
   // A reset clears the remote color too, which another window can have used.
   const colors = [getPeacockColor(), getPeacockRemoteColor()].filter(isValidColorInput);
@@ -244,16 +249,24 @@ async function removePeacockSideBarColor() {
   if (!sideBarColor || !peacockSideBarColors.includes(sideBarColor)) {
     return;
   }
-  delete colorCustomizations[sideBarBackgroundKey];
+  await writeSideBarColor(undefined);
+}
+
+async function writeSideBarColor(color: string | undefined) {
+  const colorCustomizations = { ...getColorCustomizationConfigFromWorkspace() };
+  if (color) {
+    colorCustomizations[sideBarBackgroundKey] = color;
+  } else {
+    delete colorCustomizations[sideBarBackgroundKey];
+  }
   await updateWorkspaceConfiguration(colorCustomizations);
-  await saveSideBarColorMemento('');
+  await saveSideBarColorMemento(color ?? '');
 }
 
 export async function setSideBarDarknessLevelHandler() {
   try {
     const color = getEnvironmentAwareColor();
-    const colorCustomizations = { ...getColorCustomizationConfigFromWorkspace() };
-    const existingSideBarColor = colorCustomizations[sideBarBackgroundKey];
+    const existingSideBarColor = getColorCustomizationConfigFromWorkspace()[sideBarBackgroundKey];
 
     if (!color && !existingSideBarColor) {
       return;
@@ -276,8 +289,7 @@ export async function setSideBarDarknessLevelHandler() {
     }
 
     if (selection === 'Remove Side Bar Color') {
-      delete colorCustomizations[sideBarBackgroundKey];
-      await updateWorkspaceConfiguration(colorCustomizations);
+      await runColorChange(() => writeSideBarColor(undefined));
       notify('SideBar background color has been removed.', true);
       return;
     }
@@ -289,9 +301,7 @@ export async function setSideBarDarknessLevelHandler() {
 
     const newColor = getSideBarDarkenedColor(color, selected.factor);
 
-    colorCustomizations[sideBarBackgroundKey] = newColor;
-    await updateWorkspaceConfiguration(colorCustomizations);
-    await saveSideBarColorMemento(newColor);
+    await runColorChange(() => writeSideBarColor(newColor));
     notify(`SideBar background set to ${selection} (${newColor})`, true);
   } catch (err) {
     notify(`Failed to set SideBar darkness: ${err}`, true);

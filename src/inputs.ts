@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { customColorPickerLabel } from './models';
 import { getFavoriteColors, getEnvironmentAwareColor } from './configuration';
 import { applyColor } from './apply-color';
+import { runColorChange } from './color-change-queue';
 import { parseFavoriteColorValue } from './favorite-color';
 import { promptForCustomColorViaColorPicker } from './color-picker-webview';
 
@@ -55,6 +56,6 @@ async function tryColorWithPeacock() {
       return;
     }
     const color = parseFavoriteColorValue(item);
-    return await applyColor(color);
+    return await runColorChange(() => applyColor(color));
   };
 }
