@@ -35,11 +35,14 @@ All notable changes to the code will be documented in this file.
 
 - The agent guide now covers how to judge issues and pull requests, and who merges what ([#834](https://github.com/johnpapa/vscode-peacock/pull/834))
 - The agent guide now says each rule once, and its steps for changelogs and releases match how the repository works ([#835](https://github.com/johnpapa/vscode-peacock/pull/835))
+- Fixed links from the changelog to the guide, which gave a 404 on the docs site ([#842](https://github.com/johnpapa/vscode-peacock/pull/842)). The link tests now serve the docs from the same path as the published site
+- Fixed the settings table in the guide: it swapped the Live Share host and guest colors, and named `peacock.darkForegroundColor` and `peacock.lightForegroundColor` wrong ([#842](https://github.com/johnpapa/vscode-peacock/pull/842))
 
 ### Infrastructure
 
 - The Publish workflow now adds the git tag and the GitHub release, with notes from this changelog, once the Marketplace accepts a version ([#829](https://github.com/johnpapa/vscode-peacock/issues/829))
 - The Publish workflow now shows the version in the names of its jobs, so it's easy to check before approving ([#832](https://github.com/johnpapa/vscode-peacock/issues/832))
+- The docs workflow now lets only the deploy job publish pages, a docs pull request can no longer cancel a waiting deploy from `main`, and the link checker is pinned to a commit ([#842](https://github.com/johnpapa/vscode-peacock/pull/842))
 
 ## 4.5.2 (2026-12-28)
 
@@ -167,7 +170,7 @@ All notable changes to the code will be documented in this file.
 - An earlier draft of this migration deleted several host-suite assertions (notably around `darken`/`lighten`, `affectedElements` toggles, `excludedSettings` reset behavior, and sidebar color removal) without an equivalent replacement, which would have reduced actual coverage. Restored that coverage as host tests — the unit lane only replaces host tests where the underlying logic is genuinely pure and the unit test exercises the same branches, not as a blanket substitution. Net result: 142 fast unit tests added, and host suite coverage is at or above its pre-migration baseline ([#670](https://github.com/johnpapa/vscode-peacock/issues/670)).
 - Wired the Vitest unit lane into `test:coverage`, which previously only instrumented the host suite and silently excluded all 142 unit tests from the coverage report. Added `@vitest/coverage-v8`, pinned to the installed Vitest version, reporting to `coverage/unit/` alongside the host suite's existing `coverage/` output.
 - Fixed two pre-existing host test bugs (from #700/#687, merged with CI red) that only surfaced once this branch ran the full merged suite: `cursor-titlebar.test.ts`'s dark-scheme test passed the color wrapped in an array instead of as a plain string; two `migration.test.ts` tests tried to stub `.update` directly on the real (non-configurable) `vscode.workspace.getConfiguration()` object, which sinon 22 correctly rejects — both now follow the working pattern already used by the third test in that file (stub the `getConfiguration()` factory itself).
-- Grouped Dependabot updates ([.github/dependabot.yml](.github/dependabot.yml)): npm minor/patch bumps into one PR, npm major bumps kept separate for extra scrutiny, and all GitHub Actions bumps grouped together — cuts down on the 11-separate-PRs triage burden.
+- Grouped Dependabot updates ([.github/dependabot.yml](https://github.com/johnpapa/vscode-peacock/blob/main/.github/dependabot.yml)): npm minor/patch bumps into one PR, npm major bumps kept separate for extra scrutiny, and all GitHub Actions bumps grouped together — cuts down on the 11-separate-PRs triage burden.
 - Added an automated VSIX packaging check (`npm run package:check`, wired into CI): fails the build if dev-only files leak into the published package or the package exceeds a size threshold. Found and fixed real drift while adding it — `.claude/skills/ai-ready/`, `.husky/`, `eslint.config.js`, and `tsconfig.eslint.json` had all started shipping in the VSIX unnoticed (added `.vscodeignore` entries), inflating it from the ~243 KB baseline to 263 KB.
 - **Modernized linting ([#724](https://github.com/johnpapa/vscode-peacock/issues/724)):** the project had been pinned to `eslint@6.8.0` and `@typescript-eslint@2.34.0` (2020-era) with a legacy `.eslintrc`, which was the real reason TypeScript, `@types/node`, and Vitest couldn't be bumped — not a technical requirement, just years of unaddressed drift. Migrated to ESLint 10 with flat config (`eslint.config.js`, replacing `.eslintrc`), the unified `typescript-eslint@8` package (replacing the separate `@typescript-eslint/eslint-plugin`/`parser@2`), and bumped TypeScript from 3.9.7 to 5.9.3 (the newest version `typescript-eslint@8` supports). This unblocks the next steps in #724 (`@types/node`, Vite/Vitest) as follow-up PRs. Fixed the handful of real issues the stricter modern rules caught: two test files' require-style imports (`import x = require('y')`) normalized to the codebase's dominant `import * as x from 'y'` convention, two `{}` parameter types tightened to `Record<string, unknown>`, three unused `catch (err)` bindings simplified to `catch`, and one untyped `Promise` in the Mocha test runner explicitly annotated `Promise<void>`. `color-library.ts`/`title-bar-foreground.ts` keep their intentional `import tinycolor = require(...)` (see #670 above) via a documented `eslint-disable-next-line`.
 - Bumped `@types/node` from `12.12.16` to `20.19.43` ([#724](https://github.com/johnpapa/vscode-peacock/issues/724)) — matches the Node 20 runtime CI already builds/tests against, and is the minimum version modern `vite`/`vitest` require as a peer (`>=20.19.0`). This clears the second blocker in the toolchain chain (after #725's ESLint/TypeScript bump); the last remaining step is a coordinated `vite`/`vitest` major bump.
@@ -726,7 +729,7 @@ Other Changes
 
 Features
 
-- Added `peacock.keepForegroundColor` setting, which specifies whether Peacock should change affect colors (see [Keep Foreground Color](./README.md#keep-foreground-color))
+- Added `peacock.keepForegroundColor` setting, which specifies whether Peacock should change affect colors (see [Keep Foreground Color](../guide/README.md#keep-foreground-color))
 
 Other Changes
 
@@ -743,7 +746,7 @@ Features
 
 - New setting for `peacock.elementAdjustments` that allows for slight value adjustments of affected elements to visually distinguish them from one another.
 - Activity Bar icons now reflect current active state with the current activity in the foreground color and inactive activities indicated.
-- Color entry now supports a larger variety of formats with more flexible entry restrictions (see [input formats](./README.md#input-formats) in [README](./README.md) for more information)
+- Color entry now supports a larger variety of formats with more flexible entry restrictions (see [input formats](../guide/README.md#input-formats) in [README](../guide/README.md) for more information)
 
 Other Changes
 

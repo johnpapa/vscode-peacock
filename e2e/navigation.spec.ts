@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test.describe('Sidebar Navigation', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/');
+    await page.goto('./');
     await page.locator('.markdown-section h1').waitFor({ timeout: 15000 });
   });
 
@@ -71,7 +71,7 @@ test.describe('Sidebar Navigation', () => {
 
 test.describe('Navbar Navigation', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/');
+    await page.goto('./');
     await page.locator('.markdown-section h1').waitFor({ timeout: 15000 });
   });
 
@@ -92,7 +92,7 @@ test.describe('Navbar Navigation', () => {
 
 test.describe('Browser History Navigation', () => {
   test('back/forward navigation works with hash routing', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('./');
     await page.locator('.markdown-section h1').waitFor({ timeout: 15000 });
 
     // Navigate to Guide

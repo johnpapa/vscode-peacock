@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test.describe('Guide Page', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/#/guide/', { waitUntil: 'domcontentloaded' });
+    await page.goto('./#/guide/', { waitUntil: 'domcontentloaded' });
     await page.locator('.markdown-section h1').waitFor({ timeout: 15000 });
   });
 
@@ -43,7 +43,7 @@ test.describe('Guide Page', () => {
 
 test.describe('Changelog Page', () => {
   test('loads with correct heading and has version entries', async ({ page }) => {
-    await page.goto('/#/changelog/', { waitUntil: 'domcontentloaded' });
+    await page.goto('./#/changelog/', { waitUntil: 'domcontentloaded' });
     await page.locator('.markdown-section h1').waitFor({ timeout: 15000 });
 
     await expect(page.locator('.markdown-section h1').first()).toContainText('Change Log');
@@ -57,35 +57,35 @@ test.describe('Changelog Page', () => {
 
 test.describe('About Pages', () => {
   test('history page loads with correct heading', async ({ page }) => {
-    await page.goto('/#/about/history', { waitUntil: 'domcontentloaded' });
+    await page.goto('./#/about/history', { waitUntil: 'domcontentloaded' });
     await page.locator('.markdown-section h1').waitFor({ timeout: 15000 });
 
     await expect(page.locator('.markdown-section h1').first()).toContainText('About Peacock');
   });
 
   test('contributing page loads correctly', async ({ page }) => {
-    await page.goto('/#/about/contributing', { waitUntil: 'domcontentloaded' });
+    await page.goto('./#/about/contributing', { waitUntil: 'domcontentloaded' });
     await page.locator('.markdown-section h1').waitFor({ timeout: 15000 });
 
     await expect(page.locator('.markdown-section h1').first()).toContainText('Contributing');
   });
 
   test('code of conduct page loads correctly', async ({ page }) => {
-    await page.goto('/#/about/code_of_conduct', { waitUntil: 'domcontentloaded' });
+    await page.goto('./#/about/code_of_conduct', { waitUntil: 'domcontentloaded' });
     await page.locator('.markdown-section h1').waitFor({ timeout: 15000 });
 
     await expect(page.locator('.markdown-section h1').first()).toContainText('Code of Conduct');
   });
 
   test('license page loads with MIT License text', async ({ page }) => {
-    await page.goto('/#/about/license', { waitUntil: 'domcontentloaded' });
+    await page.goto('./#/about/license', { waitUntil: 'domcontentloaded' });
     await page.locator('.markdown-section').waitFor({ state: 'visible', timeout: 15000 });
 
     await expect(page.locator('.markdown-section')).toContainText('MIT License');
   });
 
   test('license page renders as readable text, not a code block', async ({ page }) => {
-    await page.goto('/#/about/license', { waitUntil: 'domcontentloaded' });
+    await page.goto('./#/about/license', { waitUntil: 'domcontentloaded' });
     await page.locator('.markdown-section').waitFor({ state: 'visible', timeout: 15000 });
 
     // License text should NOT be inside a <code> or <pre> element

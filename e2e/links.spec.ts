@@ -1,18 +1,18 @@
 import { test, expect } from '@playwright/test';
 
 const docPages = [
-  { url: '/', name: 'Homepage' },
-  { url: '/#/guide/', name: 'Guide' },
-  { url: '/#/changelog/', name: 'Changelog' },
-  { url: '/#/about/history', name: 'About' },
-  { url: '/#/about/contributing', name: 'Contributing' },
-  { url: '/#/about/code_of_conduct', name: 'Code of Conduct' },
-  { url: '/#/about/license', name: 'License' },
+  { url: './', name: 'Homepage' },
+  { url: './#/guide/', name: 'Guide' },
+  { url: './#/changelog/', name: 'Changelog' },
+  { url: './#/about/history', name: 'About' },
+  { url: './#/about/contributing', name: 'Contributing' },
+  { url: './#/about/code_of_conduct', name: 'Code of Conduct' },
+  { url: './#/about/license', name: 'License' },
 ];
 
 test.describe('Internal navigation links work', () => {
   test('sidebar links navigate correctly', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('./');
     await page.locator('.markdown-section').waitFor({ state: 'visible', timeout: 15000 });
     
     const sidebarLinks = [
@@ -38,7 +38,7 @@ test.describe('Internal navigation links work', () => {
   });
 
   test('homepage "Get Started" link works', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('./');
     await page.locator('.markdown-section').waitFor({ state: 'visible', timeout: 15000 });
     await page.locator('.markdown-section a:has-text("Get Started")').click();
     await page.locator('.markdown-section h1').waitFor({ timeout: 10000 });
@@ -46,7 +46,7 @@ test.describe('Internal navigation links work', () => {
   });
   
   test('navbar links navigate correctly', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('./');
     await page.locator('.markdown-section').waitFor({ state: 'visible', timeout: 15000 });
     
     // Click Guide in navbar
@@ -68,34 +68,27 @@ test.describe('Internal links within content work', () => {
       await page.goto(p.url);
       await page.locator('.markdown-section').waitFor({ state: 'visible', timeout: 15000 });
       
-      // Get all internal links (hash-based or relative)
+      // The browser resolves each link, so one that leaves /vscode-peacock/ shows up as it would live
       const links = await page.evaluate(() => {
-        const anchors = document.querySelectorAll('.markdown-section a');
-        const internal: string[] = [];
-        anchors.forEach(a => {
-          const href = a.getAttribute('href');
-          if (!href) return;
-          // Internal links: hash links, relative links, or same-origin links
-          if (href.startsWith('#/') || href.startsWith('/') || 
-              (!href.startsWith('http') && !href.startsWith('mailto:'))) {
-            internal.push(href);
-          }
-        });
-        return [...new Set(internal)]; // deduplicate
+        const anchors = Array.from(document.querySelectorAll<HTMLAnchorElement>('.markdown-section a[href]'));
+        // Skip anchors within the same page (#section-name)
+        const internal = anchors.filter(
+          a => a.origin === location.origin && !/^#(?!\/)/.test(a.getAttribute('href')!)
+        );
+        return [...new Set(internal.map(a => a.href))];
       });
       
-      for (const href of links) {
-        // Skip anchor-only links (#section-name within the same page)
-        if (href.startsWith('#') && !href.startsWith('#/')) continue;
-        
-        // Navigate to the link
-        const fullUrl = href.startsWith('#/') ? `/${href}` : href;
-        await page.goto(fullUrl, { waitUntil: 'networkidle' });
+      for (const url of links) {
+        // Leave the page first: a link that only changes the hash would load nothing
+        await page.goto('about:blank');
+        const response = await page.goto(url, { waitUntil: 'networkidle' });
+        expect(response!.status(), `${url} should load`).toBeLessThan(400);
         // Wait for Docsify to finish rendering (content > 20 chars, not just "Loading…")
         await page.waitForFunction(
           () => (document.querySelector('.markdown-section')?.textContent?.length ?? 0) > 20,
           { timeout: 30000 }
         );
+        await expect(page.locator('.markdown-section'), `${url} should be a page`).not.toContainText('404 - Not found');
       }
     });
   }
@@ -103,7 +96,7 @@ test.describe('Internal links within content work', () => {
 
 test.describe('External links have valid URLs', () => {
   test('guide page external links are well-formed', async ({ page }) => {
-    await page.goto('/#/guide/');
+    await page.goto('./#/guide/');
     await page.locator('.markdown-section').waitFor({ state: 'visible', timeout: 15000 });
     
     const externalLinks = await page.evaluate(() => {

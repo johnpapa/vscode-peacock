@@ -12,12 +12,13 @@ export default defineConfig({
   workers: process.env.CI ? 1 : undefined,
   reporter: process.env.CI ? 'github' : 'html',
   use: {
-    baseURL: 'http://localhost:4173',
+    // The published site lives under this path, so links that ignore it must fail here too.
+    baseURL: 'http://localhost:4173/vscode-peacock/',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },
   webServer: {
-    command: 'npx serve docs -l 4173 --no-clipboard',
+    command: 'node e2e/serve-docs.js',
     port: 4173,
     reuseExistingServer: !process.env.CI,
     timeout: 10000,
