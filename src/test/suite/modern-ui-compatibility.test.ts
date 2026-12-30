@@ -4,10 +4,7 @@ import { ConfigurationTarget } from 'vscode';
 
 import { IPeacockSettings, peacockGreen } from '../../models';
 import { applyColor } from '../../apply-color';
-import {
-  getColorCustomizationConfig,
-  getColorCustomizationConfigFromWorkspace,
-} from '../../configuration';
+import { getColorCustomizationConfigFromWorkspace } from '../../configuration';
 import { setupTestSuite, teardownTestSuite, setupTest } from './lib/setup-teardown-test-suite';
 
 suite('Modern UI Compatibility Tests', () => {
@@ -49,25 +46,11 @@ suite('Modern UI Compatibility Tests', () => {
     await applyColor(peacockGreen);
     const modernConfig = { ...getColorCustomizationConfigFromWorkspace() };
 
+    assert.ok(Object.keys(classicConfig).length > 0, 'the color should be applied');
     assert.deepStrictEqual(
       modernConfig,
       classicConfig,
       'Peacock should write identical workbench.colorCustomizations regardless of workbench.experimental.modernUI',
-    );
-  });
-
-  test('applies a color successfully when modernUI is enabled', async () => {
-    await vscode.workspace
-      .getConfiguration('workbench')
-      .update('experimental.modernUI', true, ConfigurationTarget.Workspace);
-
-    const color = await applyColor(peacockGreen);
-
-    assert.ok(color, 'applyColor should still apply and return a color when modernUI is enabled');
-    const config = getColorCustomizationConfig();
-    assert.ok(
-      Object.keys(config).length > 0,
-      'workbench.colorCustomizations should be written when modernUI is enabled',
     );
   });
 });

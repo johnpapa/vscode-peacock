@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import tinycolor from 'tinycolor2';
+import { getBackgroundColorHex, isValidColorInput } from '../../color-library';
 
 type InputCase = { input: string; expected: string };
 
@@ -15,6 +15,7 @@ const validCases: InputCase[] = [
   { input: 'blanchedalmond', expected: '#ffebcd' },
   { input: 'DarkBlue', expected: '#00008b' },
   { input: 'rgb(255 0 0)', expected: '#ff0000' },
+  { input: 'rgb (255 0 0)', expected: '#ff0000' },
   { input: 'rgb 255 0 0', expected: '#ff0000' },
   { input: 'rgba(255, 0, 0, .5)', expected: '#ff000080' },
   { input: 'rgb(100% 255 0)', expected: '#ffff00' },
@@ -33,15 +34,14 @@ const invalidCases = ['', '   ', 'not-a-color', '###', '#zzzzzz', 'rgb(foo, 0, 0
 describe('Color input format normalization', () => {
   validCases.forEach(({ input, expected }) => {
     it(`normalizes "${input}"`, () => {
-      const parsed = tinycolor(input);
-      expect(parsed.isValid()).toBe(true);
-      expect(parsed.toHex8String()).toBe(expected.length === 7 ? `${expected}ff` : expected);
+      expect(isValidColorInput(input)).toBe(true);
+      expect(getBackgroundColorHex(input)).toBe(expected);
     });
   });
 
   invalidCases.forEach(input => {
     it(`rejects invalid input "${input}"`, () => {
-      expect(tinycolor(input).isValid()).toBe(false);
+      expect(isValidColorInput(input)).toBe(false);
     });
   });
 });

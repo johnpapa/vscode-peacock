@@ -6,7 +6,7 @@ import { setupTestSuite, teardownTestSuite, setupTest } from './lib/setup-teardo
 import { executeCommand } from './lib/constants';
 import { RemoteNames } from '../../remote';
 import { getStatusBarItem } from '../../statusbar';
-import { updatePeacockRemoteColor } from '../../configuration';
+import { updatePeacockRemoteColor, updateShowColorInStatusBar } from '../../configuration';
 
 suite('StatusBar remote indicator (#392)', () => {
   const originalValues = {} as IPeacockSettings;
@@ -19,7 +19,7 @@ suite('StatusBar remote indicator (#392)', () => {
     await executeCommand(Commands.changeColorToPeacockGreen);
   });
 
-  test('clicking the status bar opens Choose a Custom Color, pre-filled with the current color (#708 follow-up)', async () => {
+  test('clicking the status bar opens Choose a Custom Color (#708 follow-up)', async () => {
     const sb = getStatusBarItem();
     assert.equal(sb.command, Commands.enterColor);
   });
@@ -49,6 +49,15 @@ suite('StatusBar remote indicator (#392)', () => {
       assert.equal(sb.tooltip, `Choose a Custom Color (remote: ${RemoteNames.sshRemote})`);
     } finally {
       remoteNameStub.restore();
+    }
+  });
+
+  test('shows nothing when showColorInStatusBar is off', async () => {
+    try {
+      await updateShowColorInStatusBar(false);
+      assert.equal(getStatusBarItem().text, '');
+    } finally {
+      await updateShowColorInStatusBar(true);
     }
   });
 });

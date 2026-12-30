@@ -1,17 +1,23 @@
 import * as vscode from 'vscode';
 import * as assert from 'assert';
+import * as sinon from 'sinon';
 import {
   Commands,
   ColorSettings,
   IPeacockSettings,
+  azureBlue,
   peacockGreen,
   StandardSettings,
 } from '../../models';
 import { setupTestSuite, teardownTestSuite, setupTest } from './lib/setup-teardown-test-suite';
 import { executeCommand } from './lib/constants';
+import { applyColor } from '../../apply-color';
+import { changeColorToRandomHandler } from '../../commands';
 import { isValidColorInput } from '../../color-library';
 import {
   getColorCustomizationConfig,
+  updatePeacockColor,
+  updatePeacockRemoteColor,
   updateWorkspaceConfiguration,
   getColorCustomizationConfigFromWorkspace,
   getFavoriteColors,
@@ -44,32 +50,24 @@ suite('can set color to built-in color', () => {
       assert.ok(isValidColorInput(config[ColorSettings.titleBar_activeBackground]));
     });
 
-    suite(
-      'when surpriseMeFromFavoritesOnly is true, color matches a favorite and is not chosen at random',
-      () => {
-        const limit = 10;
-        for (let index = 0; index < limit; index++) {
-          test(`test run ${index} of ${limit}`, async () => {
-            const { values: favorites } = getFavoriteColors();
-            await updateSurpriseMeFromFavoritesOnly(true);
-            await executeCommand(Commands.changeColorToRandom);
-            const color = getEnvironmentAwareColor();
-            const match = favorites.find(item => item.value.toLowerCase === color.toLowerCase);
-            assert.ok(
-              match,
-              `chosen color ${color} is not found in the favorites ${JSON.stringify(favorites)}`,
-            );
-          });
+    test('comes from the favorites when surpriseMeFromFavoritesOnly is true', async () => {
+      await updateSurpriseMeFromFavoritesOnly(true);
+      const randomStub = sinon.stub(Math, 'random');
+      try {
+        const { values: favorites } = getFavoriteColors();
+        for (let index = 0; index < favorites.length; index++) {
+          randomStub.returns(index / favorites.length);
+          await changeColorToRandomHandler();
+          assert.equal(getEnvironmentAwareColor(), favorites[index].value);
         }
-      },
-    );
+      } finally {
+        randomStub.restore();
+        await updateSurpriseMeFromFavoritesOnly(false);
+      }
+    });
   });
 
   suite('when resetting colors', () => {
-    suiteSetup(async () => await setupTestSuite(originalValues));
-    suiteTeardown(async () => await teardownTestSuite(originalValues));
-    setup(async () => await setupTest());
-
     const extraSettingName = 'activityBar.border';
     const extraSettingValue = '#ff0';
     const extraSetting = { 'activityBar.border': extraSettingValue };
@@ -90,26 +88,17 @@ suite('can set color to built-in color', () => {
       await removeExtraSetting(extraSettingName);
     });
 
-    test('removes colorCustomizations if the object is empty', async () => {
-      await executeCommand(Commands.resetWorkspaceColors);
-      const config = getColorCustomizationConfig();
-      assert.ok(!config[ColorSettings.titleBar_activeBackground]);
-      assert.ok(!config[ColorSettings.statusBar_background]);
-      assert.ok(!config[ColorSettings.activityBar_background]);
-      assert.ok(!config[ColorSettings.activityBar_activeBackground]);
-      // assert.ok(!config[ColorSettings.activityBar_activeBorder]);
-    });
+    test('removes the Peacock colors and the color customizations', async () => {
+      await applyColor(peacockGreen);
+      await updatePeacockColor(peacockGreen);
+      await updatePeacockRemoteColor(azureBlue);
 
-    test('removes peacockColor', async () => {
       await executeCommand(Commands.resetWorkspaceColors);
-      const config = getPeacockWorkspace();
-      assert.ok(!config[StandardSettings.Color]);
-    });
 
-    test('removes peacockRemoteColor', async () => {
-      await executeCommand(Commands.resetWorkspaceColors);
       const config = getPeacockWorkspace();
-      assert.ok(!config[StandardSettings.RemoteColor]);
+      assert.equal(config[StandardSettings.Color], '');
+      assert.equal(config[StandardSettings.RemoteColor], '');
+      assert.deepStrictEqual(getColorCustomizationConfigFromWorkspace(), {});
     });
   });
 });

@@ -1,6 +1,8 @@
 import * as vscode from 'vscode';
 import * as assert from 'assert';
 import {
+  azureBlue,
+  ColorSettings,
   Commands,
   IPeacockSettings,
   AffectedSettings,
@@ -11,16 +13,20 @@ import {
 } from '../../models';
 import { setupTestSuite, teardownTestSuite, setupTest } from './lib/setup-teardown-test-suite';
 import { executeCommand } from './lib/constants';
+import { waitUntil } from './lib/wait-until';
 import {
   getColorCustomizationConfigFromWorkspace,
   getOriginalColorsForAllElements,
   getUserConfig,
   updateAffectedElements,
   updateGlobalConfiguration,
+  updatePeacockColor,
   updateWorkspaceConfiguration,
 } from '../../configuration';
 
 const delayInMs = 500;
+const titleBarColor = () =>
+  getColorCustomizationConfigFromWorkspace()[ColorSettings.titleBar_activeBackground];
 
 suite('changes to configuration', () => {
   const originalValues = {} as IPeacockSettings;
@@ -131,6 +137,18 @@ suite('changes to configuration', () => {
         !!config1[AffectedSettings.StatusBar] &&
           colors1[ElementNames.statusBar] === colors2[ElementNames.statusBar],
       );
+    });
+
+    test('will change color when peacock.color is edited', async () => {
+      await updatePeacockColor(azureBlue);
+      await waitUntil(() => titleBarColor() === azureBlue);
+      assert.equal(titleBarColor(), azureBlue);
+    });
+
+    test('will remove the colors when peacock.color is removed', async () => {
+      await updatePeacockColor(undefined);
+      await waitUntil(() => !titleBarColor());
+      assert.deepStrictEqual(getColorCustomizationConfigFromWorkspace(), {});
     });
 
     test('will preserve setting order', async () => {

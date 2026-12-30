@@ -74,7 +74,7 @@ suite('Save starter favorite colors', () => {
     });
   });
 
-  test('general test', async () => {
+  test('overwrites a favorite with the same name and adds new ones', async () => {
     // started with:
     // starterSetOfFavorites;
 
@@ -124,9 +124,6 @@ suite('Save starter favorite colors', () => {
       ),
     );
     // 2 Should have different value for existing favorite Vue Green
-    console.log(vueGreen.name);
-    console.log(vueGreen.value);
-    console.log(newRecs.vueGreen.value);
     assert.ok(
       favoriteColors2.some(
         f =>

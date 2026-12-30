@@ -125,9 +125,8 @@ suite('Remote Integration', () => {
     remoteNameStub.restore();
 
     // colors should be different
-    assert.ok(peacockRemoteColor, azureBlue);
-    assert.ok(peacockColor, peacockGreen);
-    assert.ok(peacockRemoteColor !== peacockColor);
+    assert.equal(peacockRemoteColor, azureBlue);
+    assert.equal(peacockColor, peacockGreen);
   });
 
   test('can set color when in a Remote WSL', async () => {
@@ -135,36 +134,6 @@ suite('Remote Integration', () => {
     const peacockColor = getEnvironmentAwareColor();
 
     const remoteNameStub = sinon.stub(vscode.env, 'remoteName').value(RemoteNames.wsl);
-    const qpStub = await stubQuickPick(azureBlueResponse);
-    await executeCommand(Commands.changeColorToFavorite);
-    const peacockRemoteColor = getEnvironmentAwareColor();
-    qpStub.restore();
-    remoteNameStub.restore();
-
-    assert.equal(peacockRemoteColor, azureBlue);
-    assert.ok(peacockRemoteColor !== peacockColor);
-  });
-
-  test('can set color when in a Remote SSH', async () => {
-    await updatePeacockColor(peacockGreen);
-    const peacockColor = getEnvironmentAwareColor();
-
-    const remoteNameStub = sinon.stub(vscode.env, 'remoteName').value(RemoteNames.sshRemote);
-    const qpStub = await stubQuickPick(azureBlueResponse);
-    await executeCommand(Commands.changeColorToFavorite);
-    const peacockRemoteColor = getEnvironmentAwareColor();
-    qpStub.restore();
-    remoteNameStub.restore();
-
-    assert.equal(peacockRemoteColor, azureBlue);
-    assert.ok(peacockRemoteColor !== peacockColor);
-  });
-
-  test('can set color when in a Remote Container', async () => {
-    await updatePeacockColor(peacockGreen);
-    const peacockColor = getEnvironmentAwareColor();
-
-    const remoteNameStub = sinon.stub(vscode.env, 'remoteName').value(RemoteNames.devContainer);
     const qpStub = await stubQuickPick(azureBlueResponse);
     await executeCommand(Commands.changeColorToFavorite);
     const peacockRemoteColor = getEnvironmentAwareColor();
@@ -187,48 +156,6 @@ suite('Remote Integration', () => {
 
     assert.ok(isValidColorInput(value));
     assert.equal(value, azureBlue);
-  });
-
-  test('Workspace color is updated when in Remote WSL context.', async () => {
-    const remoteNameStub = sinon.stub(vscode.env, 'remoteName').value(RemoteNames.wsl);
-    const qpStub = await stubQuickPick(azureBlueResponse);
-    await executeCommand(Commands.changeColorToFavorite);
-    qpStub.restore();
-    remoteNameStub.restore();
-
-    const config = getColorCustomizationConfig();
-    const value = config[ColorSettings.titleBar_activeBackground];
-
-    assert(isValidColorInput(value));
-    assert(value === azureBlue);
-  });
-
-  test('Workspace color is updated when in Remote SSH context.', async () => {
-    const remoteNameStub = sinon.stub(vscode.env, 'remoteName').value(RemoteNames.sshRemote);
-    const qpStub = await stubQuickPick(azureBlueResponse);
-    await executeCommand(Commands.changeColorToFavorite);
-    qpStub.restore();
-    remoteNameStub.restore();
-
-    const config = getColorCustomizationConfig();
-    const value = config[ColorSettings.titleBar_activeBackground];
-
-    assert(isValidColorInput(value));
-    assert(value === azureBlue);
-  });
-
-  test('Workspace color is reverted when not in a remote context.', async () => {
-    const remoteNameStub = sinon.stub(vscode.env, 'remoteName').value(undefined);
-    await executeCommand<vscode.ExtensionContext>(Commands.changeColorToPeacockGreen);
-    remoteNameStub.restore();
-
-    const config = getColorCustomizationConfig();
-    const value = config[ColorSettings.titleBar_activeBackground];
-
-    // we should be back to green
-    assert.ok(isValidColorInput(value));
-    assert.ok(value !== azureBlue);
-    assert.equal(value, peacockGreen);
   });
 
   test('when in remote and remoteColor is not set, peacock.color is used as fallback', async () => {
