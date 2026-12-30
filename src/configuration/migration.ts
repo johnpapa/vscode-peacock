@@ -3,19 +3,28 @@ import { Logger } from '../logging';
 import {
   ColorAdjustmentOptions,
   ColorSettings,
+  ElementNames,
   extensionShortName,
   ISettingsIndexer,
 } from '../models';
 import {
   getColorCustomizationConfigFromWorkspace,
   getCurrentColorBeforeAdjustments,
+  getDarkForegroundColorOrOverride,
+  getElementStyle,
   getExcludedSettings,
+  getLightForegroundColorOrOverride,
   getLiveShareColor,
   getPeacockColor,
   getPeacockRemoteColor,
   prepareColors,
 } from './read-configuration';
-import { getAdjustedColorHex, getBackgroundColorHex, isValidColorInput } from '../color-library';
+import {
+  getAdjustedColorHex,
+  getBackgroundColorHex,
+  getColorHex,
+  isValidColorInput,
+} from '../color-library';
 import { LiveShareSettings } from '../live-share/enums';
 import {
   getAppliedColorMemento,
@@ -115,10 +124,32 @@ async function notifyBackedUp() {
   }
 }
 
-function getColorsPeacockWouldReplace(colors: ISettingsIndexer): string[] {
+/**
+ * The colors Peacock must not write or remove in this workspace.
+ *
+ * Older versions didn't color the Command Center's background, so workspaces they colored can
+ * have the user's own there, without a backup. Peacock's is the color of its title bar.
+ */
+export function getSettingsToKeep(): string[] {
+  const colors = getColorCustomizationConfigFromWorkspace();
+  const key = ColorSettings.commandCenter_background;
   const excludedSettings = getExcludedSettings();
+  const appliedColor = getAppliedColorMemento();
+  const peacockColors = [
+    appliedColor && getElementStyle(appliedColor, ElementNames.titleBar).backgroundHex,
+    // Written in another window or by hand. The title bar's color is the user's if excluded.
+    !excludedSettings.includes(ColorSettings.titleBar_activeBackground) &&
+      colors[ColorSettings.titleBar_activeBackground],
+  ];
+  return key in colors && !peacockColors.includes(colors[key])
+    ? [...excludedSettings, key]
+    : excludedSettings;
+}
+
+function getColorsPeacockWouldReplace(colors: ISettingsIndexer): string[] {
+  const settingsToKeep = getSettingsToKeep();
   return Object.values(ColorSettings).filter(
-    setting => setting in colors && !excludedSettings.includes(setting),
+    setting => setting in colors && !settingsToKeep.includes(setting),
   );
 }
 
@@ -173,7 +204,22 @@ function isPeacockSet(color: string, colors: ISettingsIndexer, keys: string[]) {
   return (
     keys.length > 1 &&
     keys.length * 2 >= Object.keys(peacockColors).length &&
-    keys.every(key => String(colors[key]).toLowerCase() === peacockColors[key]?.toLowerCase())
+    keys.every(key => isPeacockValue(colors[key], peacockColors[key]))
+  );
+}
+
+/**
+ * Whether Peacock could have written the value. Older versions chose the dark or the light
+ * text for the remote indicator in another way, so either one counts.
+ */
+function isPeacockValue(value: unknown, peacockValue: string | undefined) {
+  const color = String(value).toLowerCase();
+  const textColors = [getDarkForegroundColorOrOverride(), getLightForegroundColorOrOverride()].map(
+    getColorHex,
+  );
+  return (
+    color === peacockValue?.toLowerCase() ||
+    (!!peacockValue && textColors.includes(peacockValue) && textColors.includes(color))
   );
 }
 
@@ -210,9 +256,7 @@ function isColoredByPeacock(colors: ISettingsIndexer, colorsAtRisk: string[]) {
     .filter(isValidColorInput)
     .some(color => {
       const peacockColors = prepareColors(getBackgroundColorHex(color));
-      return colorsAtRisk.every(
-        key => String(colors[key]).toLowerCase() === peacockColors[key]?.toLowerCase(),
-      );
+      return colorsAtRisk.every(key => isPeacockValue(colors[key], peacockColors[key]));
     });
 }
 

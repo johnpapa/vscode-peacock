@@ -73,6 +73,7 @@ export enum ColorSettings {
   activityBarTop_inactiveForeground = 'activityBarTop.inactiveForeground',
   // Modern UI (2026 themes) active icon token
   modernActivityBarItem_activeForeground = 'modernActivityBarItem.activeForeground',
+  commandCenter_background = 'commandCenter.background',
   commandCenter_border = 'commandCenter.border',
   commandCenter_foreground = 'commandCenter.foreground',
   editorGroupBorder = 'editorGroup.border',

@@ -8,7 +8,7 @@ import {
   updateWorkspaceConfiguration,
   updatePeacockColor,
   updatePeacockRemoteColor,
-  getExcludedSettings,
+  getSettingsToKeep,
   backupExistingColorCustomizationsIfNeeded,
   hasColorsWrittenByPeacock,
   markWorkspaceColoredByPeacock,
@@ -42,7 +42,7 @@ export async function unapplyColors() {
 
   // Overwite color customizations, without the peacock ones.
   // This preserves any extra ones someone might have.
-  const excludedSettings = getExcludedSettings();
+  const excludedSettings = getSettingsToKeep();
   const colorCustomizationsWithPeacock = deletePeacocksColorCustomizations(excludedSettings);
   await updateWorkspaceConfiguration(colorCustomizationsWithPeacock);
   setColorsBeforePreview(undefined);
@@ -84,7 +84,7 @@ export async function restoreWorkspaceColors(
   }
   await updateWorkspaceConfiguration({
     ...ownColors,
-    ...deletePeacocksColorCustomizations(getExcludedSettings()),
+    ...deletePeacocksColorCustomizations(getSettingsToKeep()),
   });
   setColorsBeforePreview(undefined);
   await saveAppliedColorMemento('');
@@ -102,7 +102,7 @@ function mergeColorCustomizations(
    */
   const existingColorsClone: ISettingsIndexer = { ...existingColors };
 
-  const excludedSettings = getExcludedSettings();
+  const excludedSettings = getSettingsToKeep();
 
   /**
    * If any existing color settings are not in the set

@@ -6,6 +6,7 @@ import { applyColor } from '../../apply-color';
 import { changeColorToPeacockGreenHandler } from '../../commands';
 import {
   getAffectedElements,
+  getColorCustomizationConfigFromWorkspace,
   prepareColors,
   updateAffectedElements,
   updateExcludedSettings,
@@ -323,6 +324,35 @@ suite('Migration Tests', () => {
       assert.strictEqual(getColorCustomizationsBackupDoneMemento(), true);
     });
 
+    test("keeps the user's own Command Center background in a workspace already colored", async () => {
+      const key = 'commandCenter.background';
+      const own = () => getColorCustomizationConfigFromWorkspace()[key];
+      await applyColor(peacockGreen);
+      assert.strictEqual(own(), peacockGreen);
+
+      await writeWorkspace(colorSection, { ...prepareColors(peacockGreen), [key]: '#222222' });
+      await applyColor('#007fff');
+      assert.strictEqual(own(), '#222222');
+
+      await executeCommand(Commands.resetWorkspaceColors);
+      assert.strictEqual(own(), '#222222');
+    });
+
+    test("keeps the user's own Command Center background when the title bar is excluded", async () => {
+      const own = { 'titleBar.activeBackground': '#222222', 'commandCenter.background': '#222222' };
+      try {
+        await updateExcludedSettings(['titleBar.activeBackground']);
+        await writeWorkspace(colorSection, own);
+        await applyColor(peacockGreen);
+
+        const colors = getColorCustomizationConfigFromWorkspace();
+        assert.strictEqual(colors['statusBar.background'], peacockGreen);
+        assert.strictEqual(colors['commandCenter.background'], '#222222');
+      } finally {
+        await updateExcludedSettings([]);
+      }
+    });
+
     suite('when no Peacock color is set', () => {
       setup(async () => {
         // As after an earlier reset: Peacock has colored this workspace before.
@@ -412,6 +442,18 @@ suite('Migration Tests', () => {
         await saveAppliedColorMemento('');
         const colors = prepareColors('#abcdef');
         delete colors['modernActivityBarItem.activeForeground'];
+        await writeWorkspace(colorSection, colors);
+        await addRemoteIntegration(State.extensionContext);
+
+        assert.strictEqual(readWorkspace(colorSection), undefined);
+      });
+
+      test('opening the workspace removes colors an older version wrote with other text', async () => {
+        await saveAppliedColorMemento('');
+        const colors = prepareColors('#007fff');
+        delete colors['commandCenter.background'];
+        assert.strictEqual(colors['statusBarItem.remoteForeground'], '#15202b');
+        colors['statusBarItem.remoteForeground'] = '#e7e7e7';
         await writeWorkspace(colorSection, colors);
         await addRemoteIntegration(State.extensionContext);
 
