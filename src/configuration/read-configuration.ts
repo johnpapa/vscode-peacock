@@ -26,6 +26,7 @@ import {
   getBackgroundHoverColorHex,
   getDebuggingBackgroundColorHex,
   getForegroundColorHex,
+  getHighestContrastForegroundColorHex,
   getInactiveBackgroundColorHex,
   getInactiveForegroundColorHex,
 } from '../color-library';
@@ -335,6 +336,12 @@ function collectTitleBarSettings(backgroundHex: string, keepForegroundColor: boo
       titleBarSettings[ColorSettings.titleBar_activeForeground] = foregroundHex;
       titleBarSettings[ColorSettings.titleBar_inactiveForeground] =
         titleBarStyle.inactiveForegroundHex;
+      // Themes can give the Command Center its own background, where Peacock's text may not
+      // be readable. VS Code's default dark theme does. Skip it when Peacock doesn't color the
+      // title bar itself.
+      if (!getExcludedSettings().includes(ColorSettings.titleBar_activeBackground)) {
+        titleBarSettings[ColorSettings.commandCenter_background] = titleBarStyle.backgroundHex;
+      }
       titleBarSettings[ColorSettings.commandCenter_border] = titleBarStyle.inactiveForegroundHex;
       titleBarSettings[ColorSettings.commandCenter_foreground] = foregroundHex;
     }
@@ -411,7 +418,7 @@ function collectStatusBarSettings(backgroundHex: string, keepForegroundColor: bo
     if (!keepForegroundColor) {
       statusBarSettings[ColorSettings.statusBar_foreground] = statusBarStyle.foregroundHex;
       statusBarSettings[ColorSettings.statusBarItem_remoteForeground] =
-        statusBarStyle.foregroundHex;
+        getHighestContrastForegroundColorHex(statusBarStyle.badgeBackgroundHex);
     }
 
     // Always set debugging colors to match the regular status bar so VS Code does

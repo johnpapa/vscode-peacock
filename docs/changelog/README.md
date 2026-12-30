@@ -30,6 +30,8 @@ All notable changes to the code will be documented in this file.
 - Fixed the custom color picker bringing an old color back when two were open, or when you pressed Esc right after Apply ([#841](https://github.com/johnpapa/vscode-peacock/pull/841)). Opening a second picker now closes the first
 - Fixed canceling the custom color picker removing your own colors when no Peacock color is set ([#841](https://github.com/johnpapa/vscode-peacock/pull/841))
 - Fixed canceling a color preview bringing an old color back after a reset or the end of a Live Share session ([#841](https://github.com/johnpapa/vscode-peacock/pull/841))
+- Fixed hard-to-read text on the remote indicator in the status bar ([#844](https://github.com/johnpapa/vscode-peacock/pull/844))
+- Fixed dark text that couldn't be seen in the Command Center with VS Code's default dark theme ([#844](https://github.com/johnpapa/vscode-peacock/pull/844)). Peacock now colors its background too
 
 ### Docs
 

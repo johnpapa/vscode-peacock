@@ -49,6 +49,15 @@ export function getForegroundColorHex(backgroundColor = '') {
   return formatHex(tinycolor(foreground));
 }
 
+/** The dark or light text color, whichever has more contrast with the background. */
+export function getHighestContrastForegroundColorHex(backgroundColor = '') {
+  const dark = getColorHex(getDarkForegroundColorOrOverride());
+  const light = getColorHex(getLightForegroundColorOrOverride());
+  return getReadabilityRatio(backgroundColor, dark) >= getReadabilityRatio(backgroundColor, light)
+    ? dark
+    : light;
+}
+
 export function getInactiveForegroundColorHex(backgroundColor = '') {
   const foreground = tinycolor(getForegroundColorHex(backgroundColor));
   foreground.setAlpha(inactiveElementAlpha);

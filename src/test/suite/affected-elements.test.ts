@@ -420,6 +420,21 @@ suite('Affected elements', () => {
       assert.ok(remoteForeground);
     });
 
+    test('remote text is readable on the remote badge', async () => {
+      await updateAffectedElements({
+        statusBar: true,
+      } as IPeacockAffectedElementSettings);
+
+      await executeCommand(Commands.enterColor, '#007fff');
+      const config = getColorCustomizationConfig();
+
+      const ratio = getReadabilityRatio(
+        config[ColorSettings.statusBarItem_remoteBackground],
+        config[ColorSettings.statusBarItem_remoteForeground],
+      );
+      assert.ok(ratio >= ReadabilityRatios.Text, `Contrast is ${ratio.toFixed(2)}:1`);
+    });
+
     test('remote badge background differs from status bar background for contrast', async () => {
       await updateAffectedElements({
         statusBar: true,
@@ -663,6 +678,11 @@ async function testsDoesNotSetColorCustomizationsForAffectedElements() {
       ColorSettings.titleBar_inactiveForeground,
       keepForegroundColor,
     ),
+  );
+
+  assert.equal(
+    config[ColorSettings.commandCenter_background],
+    keepForegroundColor ? undefined : style.backgroundHex,
   );
 
   assert.equal(
