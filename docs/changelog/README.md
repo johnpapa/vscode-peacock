@@ -7,6 +7,7 @@ All notable changes to the code will be documented in this file.
 ### Docs
 
 - The agent guide now covers how to judge issues and pull requests, and who merges what ([#834](https://github.com/johnpapa/vscode-peacock/pull/834))
+- The agent guide now says each rule once, and its steps for changelogs and releases match how the repository works ([#835](https://github.com/johnpapa/vscode-peacock/pull/835))
 
 ### Infrastructure
 
