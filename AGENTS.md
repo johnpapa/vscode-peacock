@@ -64,6 +64,8 @@ vscode-peacock/
 npm install                     # Install dependencies
 npm run webpack                 # Build (development mode)
 npm run vscode:prepublish       # Build (production mode — webpack --mode production)
+npm run lint                    # ESLint
+npm run lint-fix                # ESLint, fixing what it can
 ```
 
 To run the extension locally, press **F5** in VS Code — this launches the Extension Development Host with the extension loaded.
@@ -100,15 +102,22 @@ npm run package:check           # Package the VSIX and verify contents/size (see
 ## Key Patterns and Conventions
 
 - **Commands** are registered in `extension.ts` and implemented in `commands.ts`
-- **Color application** flows through `apply-color.ts` → `color-library.ts` (tinycolor2)
-- **Configuration** is read/written via helpers in `src/configuration/`
+- **Color application** flows through `apply-color.ts` → `color-library.ts` (tinycolor2). Never manipulate hex strings directly; use the color-library helpers. Colors are stored as hex strings (e.g., `#ff0000`) in VS Code configuration
+- **Types:** use explicit types for function parameters and return values, and `import type` for type-only imports
+- **User input** uses `vscode.window.showQuickPick()` and `vscode.window.showInputBox()`
+- **Configuration** is read/written via helpers in `src/configuration/`, which use `vscode.workspace.getConfiguration('peacock')` for reading settings
 - **State** is managed through VS Code's `workspaceState` and `globalState` APIs (see `mementos.ts`)
 - **Models** define all TypeScript interfaces and enums in `src/models/`
 - **Dual output** — the extension compiles to both Node (`extension-node.js`) and Web (`extension-web.js`) via Webpack
 
 ## CI/CD
 
-- **CI** (`ci.yml`): Triggered on `pull_request` and `push` to `main` (ignores docs/markdown). Runs, in order: Lint → Build (`test-compile`) → Test (Host) (`xvfb-run npm run just-test`) → Test (Unit) (`npm run test:unit`) → Package contents check (`npm run package:check`).
+- **CI** (`ci.yml`): Triggered on every `pull_request` and every `push` to `main`. When only docs or markdown changed, it skips the steps below. Otherwise it runs, in order:
+  - **Lint** — `npm run lint`
+  - **Build** — `npm run test-compile`
+  - **Test (Host)** — Mocha extension-host tests (`xvfb-run -a npm run just-test`)
+  - **Test (Unit)** — Vitest (`npm run test:unit`)
+  - **Package contents check** — `npm run package:check` (catches dev-only file leakage into the VSIX and package-size regressions; see `scripts/check-vsix-contents.js`)
 - **Publish** (`publish.yml`): Run by the maintainer only. Packages the extension, waits for approval, then publishes it to the Marketplace and adds the git tag and GitHub release. A PR that changes the workflow runs the packaging part only.
 - **Docs + E2E** (`docs.yml`): Triggered on push to `main` and PRs when `docs/`, `e2e/`, `playwright.config.ts`, or the workflow itself changes. Runs Playwright e2e tests, then deploys `docs/` to GitHub Pages.
 
@@ -137,32 +146,31 @@ Decide whether something is worth doing before you judge how well it is done. A 
 
 **Opening a PR as an agent:** GitHub fills in `.github/pull_request_template.md` only on the web form. If you open a PR through the API or a command line tool, include the template's sections yourself.
 
+## Commits and Credits
+
+- Author and commit as the person you work for, never as an AI tool. Don't add a co-author line for an AI tool, even if your tool does so by default. Co-author lines for people stay.
+- Never link to a Claude project, thread or session anywhere on GitHub, even if your tool adds the link by default: not in commits, pull requests, issues, comments, reviews or release notes.
+
 ## Merging Pull Requests
 
-**Who merges:** an agent may merge a Dependabot patch or minor update when every check passes and it changes only package files. The maintainer merges everything else: major updates, contributor PRs, CI changes, and PRs an agent opened. For a major update, give a recommendation.
+**Who merges:** an agent may merge a Dependabot patch or minor update when every check passes and it changes only package files. The maintainer merges everything else: major updates, contributor PRs, CI changes, and PRs an agent opened. An update from 0.1 to 0.2 counts as major. For a major update, give a recommendation.
 
 **Every PR merge updates `docs/changelog/README.md` — no exceptions.** This applies to every PR, not just feature/fix PRs: Dependabot bumps, chores, CI/infra tweaks, and docs-only changes all get an entry under the `## Unreleased` section, not just user-facing changes. An empty `## Unreleased` section at release time is a signal something was merged without a changelog entry.
 
 - Add the entry under the matching category heading (`### Features`, `### Fixes`, `### Docs`, `### Tests`, `### Infrastructure` — create the heading if it doesn't exist yet under `## Unreleased`). Dependency bumps (Dependabot or manual) go under `### Infrastructure`.
 - Link the PR and/or issue the entry corresponds to.
-- Prefer adding the changelog entry as part of the PR itself before merging. If a PR was already merged without one (e.g. an upstream-authored Dependabot PR you merged as-is), add a follow-up commit to `main` immediately after merging — don't defer it to release time.
+- Prefer adding the changelog entry as part of the PR itself before merging. If a PR was already merged without one (e.g. an upstream-authored Dependabot PR you merged as-is), open a follow-up PR that adds it right after merging, because `main` is protected. That PR needs no entry of its own. Don't defer it to release time.
 - This feeds directly into the Release Process below, which only finalizes/renames the `## Unreleased` section — it should never be the first time an entry is written.
 
 ## Release Process
 
-**This checklist is mandatory for every release, no exceptions — run through it in full even when the release feels small.** Almost all of it is agent-executable — Claude (or any agent working this repo) should just do it, not ask a human to. Exactly one step is human-only: it's called out explicitly below, and it's the only one that requires stopping and waiting for a person.
+**This checklist is mandatory for every release, no exceptions — run through it in full even when the release feels small.** Almost all of it is agent-executable — Claude (or any agent working this repo) should just do it, not ask a human to. Exactly two steps are human-only, publishing and posting: they're called out explicitly below, and they're the only ones that require stopping and waiting for a person.
 
 ### Agent-executable — do these yourself, don't wait to be asked
 
-**CI, on every push to `main` (confirm green, don't assume):**
+**CI, on every push to `main`:** confirm every step listed under [CI/CD](#cicd) is green, don't assume.
 
-- **Lint** — `npm run lint`
-- **Build** — `npm run test-compile`
-- **Test (Host)** — Mocha extension-host tests (`xvfb-run npm run just-test`)
-- **Test (Unit)** — Vitest (`npm run test:unit`)
-- **Package contents check** — `npm run package:check` (catches dev-only file leakage into the VSIX and package-size regressions; see `scripts/check-vsix-contents.js`)
-
-Check the latest **push-triggered** run of `ci.yml` on `main` — not just the last PR's run, since PR runs can be stale relative to what actually merged. If you want to double-check locally instead of trusting CI, `rm -rf node_modules && npm ci` then run the same commands above (host tests still need a real VS Code/Electron runtime, so they can only be verified via CI in most dev environments).
+Check the latest **push-triggered** run of `ci.yml` on `main` — not just the last PR's run, since PR runs can be stale relative to what actually merged. If you want to double-check locally instead of trusting CI, `rm -rf node_modules && npm ci` then run the same commands (host tests still need a real VS Code/Electron runtime, so they can only be verified via CI in most dev environments).
 
 **Then, in order:**
 
@@ -173,14 +181,11 @@ Check the latest **push-triggered** run of `ci.yml` on `main` — not just the l
 5. **Before publishing, do one final full read-through of everything landing in this release** — the entire changelog section top to bottom, plus any README/docs changes — checked against what actually merged this cycle. Do this as a single comprehensive pass, not by fixing issues one at a time only as the maintainer happens to spot them; if a mid-cycle PR added an entry after the changelog was first drafted (e.g., a fix that landed while the release PR was still open), confirm it got folded in before publishing, not left as a dangling `## Unreleased` entry.
 6. **Don't create the git tag.** The Publish workflow adds `vX.Y.Z` to the commit it published, once the Marketplace accepts it.
 7. **Don't create the GitHub Release.** The Publish workflow creates it too, using the changelog section as the release notes. It stops before publishing if the version has no changelog section.
-8. ~~Update `README.md`'s "Latest published version" line~~ — no longer needed. The README uses a live shields.io badge (`https://img.shields.io/visual-studio-marketplace/v/johnpapa.vscode-peacock`) that reads the current version directly from the Marketplace API, so it never goes stale and there's nothing to sync after publishing. **General principle: never hardcode a value in README/docs that changes every release** (version numbers, dates, counts) — prefer a live badge or a generic phrasing that stays true across releases.
-9. **Draft the release's social media announcements** (LinkedIn, X/Twitter, etc.) if the release warrants one — pull the headline changes from the finalized changelog. Drafting is agent-executable; posting is not (see below). Follow these conventions when drafting:
-   - **Always include a 🦚 emoji** — this is Peacock's repo, it should feel like Peacock.
-   - **Always give a copy-paste-ready version**, not just the text shown in chat. Save each platform's draft to its own file (e.g. `/tmp/peacock-x-paste-safe.txt`, `/tmp/peacock-linkedin-paste-safe.txt`) so the maintainer can copy straight from a file instead of the chat UI, which can mangle emoji/formatting on copy.
-   - **LinkedIn strips Markdown on paste** (`**bold**`, backticks, etc. render as literal stray characters) — write LinkedIn drafts as plain text, using emoji and line breaks for emphasis instead of Markdown syntax.
-   - **Truly-empty blank lines between paragraphs often get collapsed on paste** (observed on LinkedIn). Insert an invisible zero-width space (U+200B) on each blank line so it survives as a real line and paragraph breaks are preserved.
-   - **Verify every factual/attribution claim against the actual source before drafting** — don't imply the maintainer personally discovered, reported, or fixed an upstream bug unless that's literally true. Check the linked upstream issue/PR yourself (e.g. via `gh issue view`/`gh pr view` on the external repo) rather than inferring credit from the changelog wording alone; changelog phrasing written by an agent earlier in the release can itself be imprecise about who did what.
-   - **If the announcement includes before/after or comparison screenshots, verify both images represent the exact same UI state before publishing anything.** Diff them at the pixel level (e.g. Python/PIL `getpixel`/crop comparison) rather than eyeballing — incidental UI state at capture time (mouse hovering over a sash/divider, a focused vs. unfocused window, an open dropdown) can render extra colors/borders that have nothing to do with the feature being demonstrated, and look like a real bug if left in. If found, patch the incidental artifact out (or recapture) so the comparison isolates only the actual difference being illustrated.
+8. **Draft the release's announcement for the maintainer to review and post**, if the release warrants one. Pull the headline changes from the finalized changelog, and check two things:
+   - **Verify every factual/attribution claim against the actual source before drafting** — don't imply the maintainer personally discovered, reported, or fixed an upstream bug unless that's literally true. Check the linked upstream issue/PR yourself (e.g. via `gh issue view`/`gh pr view` on the external repo) rather than inferring credit from the changelog wording alone.
+   - **If it includes before/after or comparison screenshots, verify both images represent the exact same UI state.** Diff them at the pixel level rather than eyeballing — incidental UI state at capture time (a hovered divider, an unfocused window, an open dropdown) can look like a real bug. If found, recapture or patch it out so the comparison shows only the actual difference.
+
+**Never hardcode a value in README/docs that changes every release** (version numbers, dates, counts) — prefer a live badge, like the README's Marketplace version badge, or a generic phrasing that stays true across releases.
 
 ### Human-only — steps that need a person
 
@@ -233,12 +238,21 @@ Peacock has one webview today (`color-picker-html.ts`/`color-picker-webview.ts`,
 - **`retainContextWhenHidden` should be `true` for any webview with meaningful in-panel state** (typed input, a live preview, `acquireVsCodeApi()` state). The default discards and later rebuilds the webview's DOM/script when the panel is hidden and re-shown (e.g. the user switches tabs and comes back), silently resetting anything not persisted -- for a small panel, the memory cost of keeping it alive is worth avoiding that.
 - **Before marking any PR that adds or touches a webview as ready to merge, do one dedicated adversarial pass over it -- separate from the feature-specific testing that prompted the change.** Treat every value that reaches the webview's HTML or script as attacker/workspace-controlled, not just "a color the user picked," and walk the panel's full lifecycle (hide/show, all 3 ways to close it, an in-flight async message racing any of those) rather than only the happy path a specific ask was testing. Iterative, feature-driven work (implement X, fix Y) does not surface this class of bug on its own -- it takes a deliberate, separate pass with "find problems" as the explicit goal. (This checklist itself was written only after a maintainer-requested review found 9 issues, including a script-injection bug, that several prior feature-focused passes over this same panel had all missed.)
 
+## Maintenance Matrix
+
+For a new command or setting, follow the steps above. For anything else:
+
+| When this changes... | Also update... |
+| --- | --- |
+| Bug fix | `src/test/` (add a regression test that fails without the fix), `docs/changelog/README.md` |
+| Color application logic | `src/apply-color.ts`, `src/color-library.ts`, related unit tests |
+| Live Share integration | `src/live-share/`, `src/live-share/liveshare-commands.ts`, `package.json` (vsls dependency), related tests, run `npm run test-all` |
+| Remote features | `src/remote/`, related tests |
+| Docs content | `docs/` (update pages), `docs/_sidebar.md` (if new page), `e2e/` (if screenshots change) |
+| Dependencies updated | `package.json`, `package-lock.json`, verify webpack build, run full test suite |
+| Version bump | `package.json` (version field only), `docs/changelog/README.md` |
+
 ## Common Pitfalls
 
 - **Don't forget both output targets** — the extension ships as both Node and Browser bundles. Test both if changing core logic.
-- **Color manipulation goes through tinycolor2** — don't use raw hex string manipulation; use the color-library helpers.
-- **Husky pre-commit runs Prettier** — your code will be auto-formatted on commit. Don't fight it.
-- **Tests need a workspace** — Mocha tests use `testworkspace/` as the VS Code workspace. Make sure it exists.
-- **Version is in package.json only** — unlike multi-file version bumps in some projects, the extension version lives solely in `package.json`.
 - **The root `CHANGELOG.md` is a pointer file** — the real changelog lives at `docs/changelog/README.md`. Always edit the docs version, not the root file.
-- **Touching or adding a webview?** Run it against the Webview Security Checklist above — a real injection bug shipped in this repo's one webview before that checklist existed.
