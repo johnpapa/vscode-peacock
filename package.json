@@ -480,7 +480,7 @@
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.76.0",
     "vitest": "^5.0.0",
-    "webpack": "^5.114.1",
+    "webpack": "^5.114.5",
     "webpack-cli": "^7.3.3"
   },
   "dependencies": {

@@ -34,6 +34,7 @@ All notable changes to the code will be documented in this file.
 
 - The Publish workflow now adds the git tag and the GitHub release, with notes from this changelog, once the Marketplace accepts a version ([#829](https://github.com/johnpapa/vscode-peacock/issues/829))
 - The Publish workflow now shows the version in the names of its jobs, so it's easy to check before approving ([#832](https://github.com/johnpapa/vscode-peacock/issues/832))
+- Updated webpack to 5.114.5, because older versions could change what a condition means when they shrink the code ([#845](https://github.com/johnpapa/vscode-peacock/issues/845)). Version 4.5.2 isn't affected
 
 ## 4.5.2 (2026-12-28)
 
