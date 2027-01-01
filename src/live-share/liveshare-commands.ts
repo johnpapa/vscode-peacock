@@ -1,10 +1,11 @@
 /* istanbul ignore file */
 import { commands } from 'vscode';
 
+import { closeColorPicker } from '../color-picker-webview';
 import { promptForFavoriteColor } from '../inputs';
 import { isValidColorInput } from '../color-library';
 import { runColorChange } from '../color-change-queue';
-import { getOwnColors, restoreWorkspaceColors } from '../apply-color';
+import { cancelColorPreview } from '../color-preview';
 import { LiveShareCommands, LiveShareSettings } from './enums';
 import { refreshLiveShareSessionColor } from './integration';
 import { updateLiveShareColor } from '../configuration';
@@ -12,9 +13,10 @@ import { State } from '../models';
 
 const changeColorOfLiveShareSessionFactory = (isHost: boolean) => {
   return async function changeColorOfLiveShareSession() {
-    // Highlighting a favorite previews it, so remember the colors before the prompt opens.
-    const ownColors = getOwnColors();
+    await closeColorPicker();
     const input = await promptForFavoriteColor();
+    // The prompt only previews the color. A session gets the chosen one below.
+    await runColorChange(cancelColorPreview);
 
     if (isValidColorInput(input)) {
       const settingName = isHost
@@ -24,11 +26,7 @@ const changeColorOfLiveShareSessionFactory = (isHost: boolean) => {
       await updateLiveShareColor(settingName, input);
     }
 
-    const isRefreshed = await refreshLiveShareSessionColor(isHost);
-    if (!isRefreshed) {
-      // The prompt only previews the color, so put the workspace's colors back.
-      await runColorChange(() => restoreWorkspaceColors(ownColors));
-    }
+    await refreshLiveShareSessionColor(isHost);
     return State.extensionContext;
   };
 };

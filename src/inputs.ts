@@ -1,7 +1,8 @@
 import * as vscode from 'vscode';
 import { customColorPickerLabel } from './models';
-import { getFavoriteColors, getEnvironmentAwareColor } from './configuration';
-import { applyColor } from './apply-color';
+import { getFavoriteColors } from './configuration';
+import { previewColor } from './color-preview';
+import { getShownColor } from './shown-color';
 import { runColorChange } from './color-change-queue';
 import { parseFavoriteColorValue } from './favorite-color';
 import { promptForCustomColorViaColorPicker } from './color-picker-webview';
@@ -30,8 +31,7 @@ export async function promptForFavoriteColor() {
   const selection = (await vscode.window.showQuickPick(menuWithCustomColor, options)) || '';
 
   if (selection === customColorPickerLabel) {
-    const startingColor = getEnvironmentAwareColor();
-    return await promptForCustomColorViaColorPicker(startingColor);
+    return await promptForCustomColorViaColorPicker(getShownColor());
   }
 
   if (selection) {
@@ -56,6 +56,6 @@ async function tryColorWithPeacock() {
       return;
     }
     const color = parseFavoriteColorValue(item);
-    return await runColorChange(() => applyColor(color));
+    return await runColorChange(() => previewColor(color));
   };
 }

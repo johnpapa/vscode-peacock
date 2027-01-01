@@ -15,6 +15,7 @@ import {
 } from './configuration';
 import { Logger } from './logging';
 import { saveAppliedColorMemento } from './mementos';
+import { getColorsBeforePreview, setColorsBeforePreview } from './shown-color';
 import { updateStatusBar } from './statusbar';
 import {
   isValidColorInput,
@@ -44,6 +45,7 @@ export async function unapplyColors() {
   const excludedSettings = getExcludedSettings();
   const colorCustomizationsWithPeacock = deletePeacocksColorCustomizations(excludedSettings);
   await updateWorkspaceConfiguration(colorCustomizationsWithPeacock);
+  setColorsBeforePreview(undefined);
   await saveAppliedColorMemento('');
   updateStatusBar();
 }
@@ -53,6 +55,10 @@ export async function unapplyColors() {
  * workspace shows a Peacock color, because Peacock wrote those values itself.
  */
 export function getOwnColors(): ISettingsIndexer {
+  const colorsBeforePreview = getColorsBeforePreview();
+  if (colorsBeforePreview) {
+    return colorsBeforePreview.ownColors;
+  }
   if (isValidColorInput(getEnvironmentAwareColor()) || hasColorsWrittenByPeacock()) {
     return {};
   }
@@ -80,6 +86,7 @@ export async function restoreWorkspaceColors(
     ...ownColors,
     ...deletePeacocksColorCustomizations(getExcludedSettings()),
   });
+  setColorsBeforePreview(undefined);
   await saveAppliedColorMemento('');
   updateStatusBar();
 }
@@ -158,6 +165,7 @@ export async function applyColor(input: string) {
   const colorCustomizations = mergeColorCustomizations(existingColors, updatedColors);
 
   await updateWorkspaceConfiguration(colorCustomizations);
+  setColorsBeforePreview(undefined);
   await markWorkspaceColoredByPeacock(color);
   updateStatusBar();
 
@@ -171,6 +179,11 @@ export async function applyColor(input: string) {
  * wrote before, and leaves a workspace that only has the user's own colors as it is.
  */
 export async function applyColorFromSettings(color: string) {
+  const colorsBeforePreview = getColorsBeforePreview();
+  if (colorsBeforePreview) {
+    await restoreWorkspaceColors(colorsBeforePreview.ownColors, color);
+    return;
+  }
   if (isValidColorInput(color) || hasColorsWrittenByPeacock()) {
     await applyColor(color);
     return;

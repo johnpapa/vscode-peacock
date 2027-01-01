@@ -5,13 +5,7 @@ import {
   getLightenedColorHex,
 } from './color-library';
 import { runColorChange } from './color-change-queue';
-import {
-  applyColor,
-  getOwnColors,
-  restoreWorkspaceColors,
-  unapplyColors,
-  updateColorSetting,
-} from './apply-color';
+import { applyColor, unapplyColors, updateColorSetting } from './apply-color';
 import { State, peacockGreen, docsUri } from './models';
 import {
   getDarkenLightenPercentage,
@@ -31,14 +25,16 @@ import {
   areFavoriteColorsReadable,
 } from './configuration';
 import { promptForFavoriteColor, promptForFavoriteColorName } from './inputs';
-import { promptForCustomColorViaColorPicker } from './color-picker-webview';
+import { closeColorPicker, promptForCustomColorViaColorPicker } from './color-picker-webview';
 import {
   canSaveFavoriteColor,
   getSideBarDarknessOptions,
   getSideBarDarkenedColor,
 } from './commands-helpers';
 
-import { getShownColor, resetLiveSharePreviousColors } from './live-share';
+import { resetLiveSharePreviousColors } from './live-share';
+import { cancelColorPreview } from './color-preview';
+import { getShownColor } from './shown-color';
 import { getSideBarColorMemento, saveSideBarColorMemento } from './mementos';
 import { notify } from './notification';
 import { updateStatusBar } from './statusbar';
@@ -131,7 +127,7 @@ export async function enterColorHandler(color?: string) {
   // odd that you can type a color hex in the textbox or use the picker
   // where you can also type a hex... merge... remove enter a color and
   // instead call it choose a custom color").
-  const startingColor = getEnvironmentAwareColor();
+  const startingColor = getShownColor();
   const selectedColor = await promptForCustomColorViaColorPicker(startingColor);
   if (!selectedColor) {
     // User canceled; the picker itself already reverted any live preview.
@@ -178,14 +174,12 @@ export async function changeColorToPeacockGreenHandler() {
 }
 
 export async function changeColorToFavoriteHandler() {
-  // Highlighting a favorite previews it, so remember what the window shows now.
-  const shownColor = getShownColor();
-  const ownColors = getOwnColors();
+  await closeColorPicker();
   const favoriteColor = await promptForFavoriteColor();
 
   if (!isValidColorInput(favoriteColor)) {
     // Nothing was selected, so take the preview back and leave the settings alone.
-    await runColorChange(() => restoreWorkspaceColors(ownColors, shownColor));
+    await runColorChange(cancelColorPreview);
     return State.extensionContext;
   }
 

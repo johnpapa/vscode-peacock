@@ -39,7 +39,8 @@ import { runColorChange } from './color-change-queue';
 import { applyColor, applyColorFromSettings, updateColorSetting } from './apply-color';
 import { isValidColorInput } from './color-library';
 import { Logger } from './logging';
-import { addLiveShareIntegration, getShownColor } from './live-share';
+import { addLiveShareIntegration } from './live-share';
+import { getShownColor } from './shown-color';
 import { updateStatusBar } from './statusbar';
 import { addRemoteIntegration } from './remote';
 import {
